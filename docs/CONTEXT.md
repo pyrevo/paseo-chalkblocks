@@ -63,10 +63,50 @@ Run the 5 field-validation benchmark prompts in [`docs/PLUGIN_EVALUATION.md`](PL
 
 ---
 
+## Cycle 2 — First-Party In-Chat Paseo Plugin (`paseo-openghost`)
+
+- **Date**: 2026-12-30
+- **Issue**: [#3](https://github.com/pyrevo/paseo-openghost/issues/3)
+- **Branch**: `feat/cycle-2-openghost-chat-plugin`
+- **Target**: Paseo `>=0.23.2` (verified against `@getpaseo/plugin@0.23.2` TypeScript definitions), React Native cross-platform (Desktop/Web + mobile fallback).
+
+### Why Move Directly to Cycle 2
+
+After Cycle 1, the user rightly questioned installing multiple unsandboxed third-party community plugins. Building our own minimal, auditable, TDD-verified plugin inside `plugin/` eliminates third-party trust risk while focusing strictly on in-chat data science and study visualization with **zero Paseo chrome changes**.
+
+### Decisions & Rationale
+
+1. **Isolated `plugin/` package inside the same repo**  
+   *Why*: Keeps Cycle 1 evaluation tooling zero-dependency while giving `plugin/` its own clean Paseo manifest, `node_modules`, and `tsc --noEmit` check against `@getpaseo/plugin@0.23.2`.
+2. **Pure React Native `addCodeBlockRenderer` visualizers (4 fenced languages)**  
+   *Why*: Using only `View`, `Text`, `Pressable`, `ScrollView`, `TextInput`, and host `theme.colors` / `theme.fontSize` guarantees Desktop, Web, and Mobile compatibility with zero DOM/HTML hacks and zero modifications to Paseo's sidebar, header, or layout.
+   - `openghost-chart` (`og-chart`): `bar`, `line`, `scatter`, and `metric` views with tap-to-inspect details.
+   - `openghost-table` (`og-table`): filterable, sortable tables, numeric column summaries, and row detail inspector.
+   - `openghost-trace` (`og-trace`): OpenGhost-style step-by-step code execution walkthrough with automatic changed-variable highlighting, call stack, and output (side-by-side on wide screens, stacked on compact/mobile).
+   - `openghost-explain` (`og-explain`): structured study card with summary, intuition, formula legend, visual flow, takeaways, and pitfalls.
+3. **Minimal, side-effect-free server hook (`agent.open.before`)**  
+   *Why*: Teaches interactive agents the 4 block schemas via `appendSystemPrompt` (only when `!request.background` and `capabilities.appendSystemPrompt` is true, deduplicated). Performs zero file I/O, zero network calls, zero process spawns, and registers no RPCs.
+4. **Always-recoverable UX (`closed` + `phase` + error fallback + `Visual / Source` toggle)**  
+   *Why*: Shows a lightweight streaming placeholder only while `!closed && phase === "streaming"`, displays an unclosed-fence error banner when `!closed && phase === "complete"`, and falls back to raw JSON + clear error banner if parsing or Zod validation fails so output is never lost.
+
+### Adversarial Review Outcomes (Cycle 2)
+
+- Fixed unclosed completed fences staying stuck on `"Streaming visual block..."` by forwarding `input.phase` to `BlockFrame`.
+- Wrapped horizontal `ScrollView` inside a vertical `ScrollView` (`maxHeight: 320`, `nestedScrollEnabled`) for both `Source` view and parse-error raw fallback; added `nestedScrollEnabled` in `TableBlock` and `TraceBlock` (with `minWidth: "100%"` on `contentContainerStyle`).
+- Aligned `OPENGHOST_SYSTEM_PROMPT` strictly with Zod schemas (stringified `variables[].value`, quoted `code` strings, required `chart.data[].value`, table cell/align/bound rules).
+- Replaced fixed 2-decimal formatting with magnitude-aware `formatNumber` (preserves small values such as p-values and learning rates) and made `computeNumericSummaries` compute an unrounded overflow-safe mean.
+- Added shared `MONO_FONT` (`Menlo` on iOS, `monospace` elsewhere) and `clampFontSize` (`>= 10`).
+- Added `purpose !== "interactive"` guard in `handleAgentOpenBefore`, rejected `__proto__`/`constructor`/`prototype` keys and switched to `Object.hasOwn` in `table-engine.ts`/`TableBlock.tsx`, guarded `Infinity`/`NaN` overflow in `chart-math.ts` and `clampStepIndex(NaN, ...)`, respected explicit `changed: false` in `trace-engine.ts`, added case-insensitive numeric string sorting, stabilized `TableBlock` row keys with `WeakMap`, removed `!` non-null assertions, added `selectable` text, and expanded `plugin-contract.test.ts` audits across `client/`, `server/`, and `shared/`.
+- **Field-test fixes (Morpheus real output)**: preserved 4 significant digits in `formatNumber` so `0.913` and `0.909` no longer collapse to `0.91`, inserted a space before multi-letter word units (`0.913 AUC`, `0.243 nats`, `0.021 pp`) while keeping symbols tight (`42.7s`, `89.2%`), and added optional `deltaTone: "positive" | "negative" | "neutral"` so improvements like lower log-loss (`-0.018`) can render green.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
 - **Capability Coverage**: Per-capability status for a profile—`full` (at least one plugin delivers it completely), `partial` (contributed incompletely, weighted `0.5` in percentage), or `gap` (uncovered).
 - **Conflict Rule**: A machine-checked constraint between 2 or more plugins marked `error` (mutually exclusive, blocks install plans by default) or `warning` (overlapping behavior surfaced during planning).
-- **Profile**: A named, reproducible subset of catalog plugins tailored to a specific workflow (`recommended-ds-study`, `generative-ui-maximal`, `paseo-refined-workflow`).
+- **Profile**: A named, reproducible subset of catalog plugins tailored to a specific workflow (`recommended-ds-chat`, `inline-genui-chat`, `minimal-inline-chat`).
 - **Dry-Run Install Plan**: Shell-safe `paseo plugin add`, verify (`paseo plugin ls`), and rollback (`paseo plugin remove`) commands plus prerequisites generated without modifying the user's live daemon.
+- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-openghost` (`openghost-chart`, `openghost-table`, `openghost-trace`, or `openghost-explain`).
+- **Streaming Fence (`closed`)**: Boolean passed by Paseo to `addCodeBlockRenderer`; `false` while the closing fence line has not arrived yet, preventing flicker or parse errors during streaming.

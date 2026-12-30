@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import contributeServer from "../../plugin/index.server.ts";
+import { OPENGHOST_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
+
+const ROOT_DIR = resolve(import.meta.dirname, "../..");
+const PLUGIN_DIR = resolve(ROOT_DIR, "plugin");
+
+function collectFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    if (entry === "node_modules") continue;
+    const fullPath = join(dir, entry);
+    const stat = statSync(fullPath);
+    if (stat.isDirectory()) {
+      results.push(...collectFiles(fullPath));
+    } else {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe("paseo-openghost plugin manifest and overview compliance", () => {
+  it("has valid paseo-plugin.json targeting Paseo >=0.23.2", () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8"),
+    ) as {
+      id: string;
+      name: string;
+      description: string;
+      requirements: { paseo: string };
+    };
+    assert.equal(manifest.id, "paseo-openghost");
+    assert.equal(manifest.requirements.paseo, ">=0.23.2");
+    assert.ok(manifest.name.length > 0);
+    assert.ok(manifest.description.length > 0);
+  });
+
+  it("keeps OVERVIEW.md free of forbidden installation commands", () => {
+    const overview = readFileSync(resolve(PLUGIN_DIR, "OVERVIEW.md"), "utf8");
+    assert.equal(/paseo plugin add|npm install|\bnpm i\b/i.test(overview), false);
+  });
+});
+
+describe("paseo runtime boundary and cross-platform audit", () => {
+  it("contains no extra code modules in plugin root", () => {
+    const rootCodeFiles = readdirSync(PLUGIN_DIR).filter(
+      (name) => /\.(ts|tsx|js|jsx)$/.test(name),
+    );
+    assert.deepEqual(rootCodeFiles.sort(), ["index.client.tsx", "index.server.ts"]);
+  });
+
+  it("contains no DOM globals, HTML elements, banned libs, server imports, or node imports in client code", () => {
+    const clientFiles = [
+      resolve(PLUGIN_DIR, "index.client.tsx"),
+      ...collectFiles(resolve(PLUGIN_DIR, "client")),
+    ];
+    const domAudit =
+      /\b(document\.|window\.|globalThis\.document|self\.|localStorage|navigator\.|XMLHttpRequest|WebSocket|fetch\()|<(div|span|p|a|button|input|textarea|select|option|form|label|img|svg|path|canvas|video|audio|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th|section|article|header|footer|main|nav|aside|pre|code|strong|em|br|hr)[ />]|<\/[a-z]+>|className=|onClick=/;
+    const boundaryAudit =
+      /from\s+["'](?:\.\.?\/)*server\/|from\s+["'](?:node:|react-dom|lucide-react-native|react-native-svg|@getpaseo\/plugin\/client\/host)|\brequire\s*\(|\bimport\s*\(/;
+
+    for (const file of clientFiles) {
+      const content = readFileSync(file, "utf8");
+      assert.equal(
+        domAudit.test(content),
+        false,
+        `DOM/HTML/network usage detected in client file: ${file}`,
+      );
+      assert.equal(
+        boundaryAudit.test(content),
+        false,
+        `Forbidden import detected in client file: ${file}`,
+      );
+    }
+  });
+
+  it("contains no client, React, filesystem, network, or shell access in server code", () => {
+    const serverFiles = [
+      resolve(PLUGIN_DIR, "index.server.ts"),
+      ...collectFiles(resolve(PLUGIN_DIR, "server")),
+    ];
+    const forbidden =
+      /from\s+["'](?:\.\.?\/)*client\/|from\s+["'](?:react(?:-native)?|@getpaseo\/plugin\/client|node:|fs|child_process|net|http|https)["']|\b(fetch|XMLHttpRequest|WebSocket|exec|spawn)\s*\(/;
+
+    for (const file of serverFiles) {
+      const content = readFileSync(file, "utf8");
+      assert.equal(
+        forbidden.test(content),
+        false,
+        `Forbidden import or side-effect API detected in server file: ${file}`,
+      );
+    }
+  });
+
+  it("keeps shared modules free of React, client, server, and node imports", () => {
+    const sharedFiles = collectFiles(resolve(PLUGIN_DIR, "shared"));
+    const forbidden =
+      /from\s+["'](?:\.\.?\/)*(?:client|server)\/|from\s+["'](?:react(?:-native)?|node:)/;
+
+    for (const file of sharedFiles) {
+      const content = readFileSync(file, "utf8");
+      assert.equal(
+        forbidden.test(content),
+        false,
+        `Forbidden cross-runtime import detected in shared file: ${file}`,
+      );
+    }
+  });
+});
+
+describe("server contribution contract", () => {
+  it("registers agent.open.before hook, cleans it up, and appends prompt only for interactive opens", async () => {
+    let removed = false;
+    let registeredName = "";
+    let registeredHandler:
+      | ((payload: { request: Record<string, unknown> }) => Promise<Record<string, unknown> | undefined>)
+      | undefined;
+
+    const mockServer = {
+      addHook(name: string, handler: typeof registeredHandler) {
+        registeredName = name;
+        registeredHandler = handler;
+        return () => {
+          removed = true;
+        };
+      },
+    };
+
+    const cleanup = contributeServer(mockServer as never);
+    assert.equal(registeredName, "agent.open.before");
+    assert.ok(registeredHandler);
+
+    const interactiveResult = await registeredHandler({
+      request: {
+        background: false,
+        purpose: "interactive",
+        capabilities: { appendSystemPrompt: true },
+        appendSystemPrompt: [],
+      },
+    });
+    assert.ok(interactiveResult);
+    assert.deepEqual(interactiveResult.appendSystemPrompt, [OPENGHOST_SYSTEM_PROMPT]);
+
+    const historyResult = await registeredHandler({
+      request: {
+        background: false,
+        purpose: "history",
+        capabilities: { appendSystemPrompt: true },
+        appendSystemPrompt: [],
+      },
+    });
+    assert.equal(historyResult, undefined);
+
+    const backgroundResult = await registeredHandler({
+      request: {
+        background: true,
+        purpose: "interactive",
+        capabilities: { appendSystemPrompt: true },
+        appendSystemPrompt: [],
+      },
+    });
+    assert.equal(backgroundResult, undefined);
+
+    await cleanup();
+    assert.equal(removed, true);
+  });
+});
+
+describe("plugin TypeScript typecheck", () => {
+  it("passes tsc --noEmit against @getpaseo/plugin@0.23.2", () => {
+    execFileSync("npm", ["--prefix", "plugin", "run", "typecheck"], {
+      cwd: ROOT_DIR,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+  });
+});

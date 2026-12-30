@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { handleAgentOpenBefore } from "../../plugin/server/prompt-hook.ts";
+import { OPENGHOST_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
+
+function createOpenRequest(overrides: Record<string, unknown> = {}) {
+  return {
+    agentId: "agent-1",
+    workspaceId: "ws-1",
+    provider: "claude",
+    cwd: "/tmp/repo",
+    reason: "create" as const,
+    purpose: "interactive" as const,
+    title: "Study session",
+    background: false,
+    labels: {},
+    metadata: {},
+    capabilities: {
+      tools: true,
+      disabledTools: [],
+      appendSystemPrompt: true,
+      mcpServers: true,
+    },
+    appendSystemPrompt: ["Existing instruction."],
+    tools: [],
+    env: {},
+    mcpServers: {},
+    ...overrides,
+  };
+}
+
+describe("handleAgentOpenBefore", () => {
+  it("appends OPENGHOST_SYSTEM_PROMPT for interactive sessions that support it", async () => {
+    const request = createOpenRequest();
+    const result = await handleAgentOpenBefore({ request });
+    assert.ok(result);
+    assert.deepEqual(result.appendSystemPrompt, [
+      "Existing instruction.",
+      OPENGHOST_SYSTEM_PROMPT,
+    ]);
+  });
+
+  it("skips background agents, history opens, and sessions without appendSystemPrompt capability", async () => {
+    assert.equal(
+      await handleAgentOpenBefore({ request: createOpenRequest({ background: true }) }),
+      undefined,
+    );
+    assert.equal(
+      await handleAgentOpenBefore({ request: createOpenRequest({ purpose: "history" }) }),
+      undefined,
+    );
+    assert.equal(
+      await handleAgentOpenBefore({
+        request: createOpenRequest({
+          capabilities: {
+            tools: true,
+            disabledTools: [],
+            appendSystemPrompt: false,
+            mcpServers: true,
+          },
+        }),
+      }),
+      undefined,
+    );
+  });
+
+  it("does not duplicate OPENGHOST_SYSTEM_PROMPT when already present", async () => {
+    const request = createOpenRequest({
+      appendSystemPrompt: [OPENGHOST_SYSTEM_PROMPT],
+    });
+    const result = await handleAgentOpenBefore({ request });
+    assert.equal(result, undefined);
+  });
+});
