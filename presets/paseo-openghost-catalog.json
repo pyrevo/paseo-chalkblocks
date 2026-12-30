@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "targetPaseoVersion": ">=0.23.2",
+  "capabilities": [
+    {
+      "id": "side-by-side-visuals",
+      "label": "Side-by-side visuals",
+      "priority": "high",
+      "description": "Display visual explanations, artifacts, charts, or documents in an optional pane beside the agent chat."
+    },
+    {
+      "id": "interactive-charts",
+      "label": "Interactive charts",
+      "priority": "high",
+      "description": "Render interactive charts (bar, line, scatter, heatmap, KPI, Gantt) directly from agent outputs."
+    },
+    {
+      "id": "interactive-tables",
+      "label": "Interactive tables",
+      "priority": "high",
+      "description": "Explore structured tabular data with sorting, search, pagination, or row inspection."
+    },
+    {
+      "id": "diagrams",
+      "label": "Diagrams and schemas",
+      "priority": "high",
+      "description": "Render architecture, workflow, sequence, and conceptual diagrams inline in chat explanations."
+    },
+    {
+      "id": "latex-math",
+      "label": "LaTeX math rendering",
+      "priority": "high",
+      "description": "Render inline and display LaTeX mathematical equations cleanly for data science and study."
+    },
+    {
+      "id": "clean-chat-typography",
+      "label": "Clean chat typography",
+      "priority": "high",
+      "description": "Readable spacing, syntax-highlighted code/diffs, compact collapsible tool cards, and clear hierarchy inside chat."
+    },
+    {
+      "id": "step-by-step-code-viz",
+      "label": "Step-by-step code and memory viz",
+      "priority": "high",
+      "description": "OpenGhost-style line-by-line execution walkthrough showing variables, loops, stack frames, and heap pointers."
+    },
+    {
+      "id": "image-region-annotation",
+      "label": "Image and plot region annotation",
+      "priority": "medium",
+      "description": "Brush or mark regions on screenshots or plots with comments and send the annotated context back to the agent."
+    }
+  ],
+  "plugins": [
+    {
+      "id": "graph-tables",
+      "name": "Graph & Tables",
+      "slug": "zminds/graph-tables",
+      "registryUrl": "https://paseo.sh/plugins/zminds/graph-tables",
+      "category": "visual-explanation",
+      "summary": "Auto-renders interactive tables with row inspection, 6 chart types, KPI stats, Gantt timelines, heatmaps, and layered workflow diagrams via synced agent skills and daemon-cached show_view data.",
+      "paseoApis": ["addCodeBlockRenderer", "addWorkspacePanel", "defineAgentTool"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "interactive-charts": "full",
+        "interactive-tables": "full",
+        "diagrams": "partial",
+        "side-by-side-visuals": "partial"
+      },
+      "notes": "Syncs global agent skills (SKILL.md) so agents emit structured view blocks automatically inside chat."
+    },
+    {
+      "id": "artifacts",
+      "name": "Artifacts",
+      "slug": "run3134/artifacts",
+      "registryUrl": "https://paseo.sh/plugins/run3134/artifacts",
+      "category": "side-panel",
+      "summary": "Optional dedicated tab beside chat for viewing, editing, and revising interactive HTML/UI designs, Markdown documents, spreadsheets, and slide decks without altering Paseo layout chrome.",
+      "paseoApis": ["addWorkspacePanel", "server.handle"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "side-by-side-visuals": "full",
+        "interactive-charts": "partial",
+        "diagrams": "partial"
+      },
+      "notes": "Adds one optional tab beside chat; does not redesign Paseo's shell or sidebar."
+    },
+    {
+      "id": "genui",
+      "name": "Generative UI",
+      "slug": "derdennis1012/genui",
+      "registryUrl": "https://paseo.sh/plugins/derdennis1012/genui",
+      "category": "visual-explanation",
+      "summary": "Allows agents to respond with inline interactive charts, diagrams, maps, plans, tables, and forms rendered live inside the chat timeline via fenced blocks and show_ui.",
+      "paseoApis": ["addCodeBlockRenderer", "defineAgentTool"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "interactive-charts": "full",
+        "interactive-tables": "full",
+        "diagrams": "full"
+      },
+      "notes": "High interactivity inside the message stream; may compete with Graph & Tables for agent skill selection."
+    },
+    {
+      "id": "advanced-markdown",
+      "name": "Advanced Markdown",
+      "slug": "custyhs/advanced-markdown",
+      "registryUrl": "https://paseo.sh/plugins/custyhs/advanced-markdown",
+      "category": "math-markdown",
+      "summary": "Renders LaTeX math formulas with zoom and copy/source viewer, integrates Mermaid diagrams, and improves wide-table and code-block scrolling.",
+      "paseoApis": ["addTimelineTransformer", "addCodeBlockRenderer"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "latex-math": "full",
+        "diagrams": "full"
+      },
+      "notes": "Uses targeted math and code-block transforms; do not run simultaneously with RaTeX. Wide-table scrolling improves readability but does not add sorting, search, or row inspection."
+    },
+    {
+      "id": "ratex-math-render",
+      "name": "RaTeX",
+      "slug": "zedrover/ratex-math-render",
+      "registryUrl": "https://paseo.sh/plugins/zedrover/ratex-math-render",
+      "category": "math-markdown",
+      "summary": "Local WASM LaTeX renderer (inline and display math without external CDNs) with source-preserving copy and a built-in TeX scratchpad.",
+      "paseoApis": ["addTimelineTransformer", "addScreen"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "full"
+      },
+      "capabilities": {
+        "latex-math": "full"
+      },
+      "notes": "Offline-friendly alternative to Advanced Markdown with identical math rendering across desktop, web, and mobile."
+    },
+    {
+      "id": "refined-chat",
+      "name": "Refined Chat",
+      "slug": "genodevelop/refined-chat",
+      "registryUrl": "https://paseo.sh/plugins/genodevelop/refined-chat",
+      "category": "chat-ui",
+      "summary": "Customizable chat typography, syntax-highlighted code and diffs, typed tool summary cards, collapsible logs/reasoning, and interactive side-panel file previews.",
+      "paseoApis": ["addTimelineTransformer", "addTimelineRenderer", "addWorkspacePanel"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "clean-chat-typography": "full",
+        "side-by-side-visuals": "partial"
+      },
+      "notes": "Strong default in-chat rendering upgrade without modifying Paseo's global UI chrome."
+    },
+    {
+      "id": "paseo-refined",
+      "name": "Paseo Refined",
+      "slug": "moxonbox/paseo-refined",
+      "registryUrl": "https://paseo.sh/plugins/moxonbox/paseo-refined",
+      "category": "layout",
+      "summary": "Alternative Paseo interface layout with revised right panel, token saver toggle, quick reply cards, live status animations, and Gantt chart scheduler.",
+      "paseoApis": ["addWorkspacePanel", "addComposerItem", "addHook"],
+      "modifiesPaseoChrome": true,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "clean-chat-typography": "partial",
+        "interactive-charts": "partial"
+      },
+      "notes": "Audited and excluded from all curated profiles because it modifies Paseo's global layout chrome (out of scope for in-chat rendering only)."
+    },
+    {
+      "id": "chat-polish",
+      "name": "Chat Polish",
+      "slug": "lthieu96/chat-polish",
+      "registryUrl": "https://paseo.sh/plugins/lthieu96/chat-polish",
+      "category": "chat-ui",
+      "summary": "Live-preview customization dashboard for a quieter chat timeline, themes, fonts, compact composer, streamlined tool rows, and Mermaid handling.",
+      "paseoApis": ["addTimelineTransformer", "addTheme", "addSettingsScreen"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "clean-chat-typography": "full",
+        "diagrams": "partial"
+      },
+      "notes": "Mutually exclusive with Refined Chat and Beautiful Chat."
+    },
+    {
+      "id": "beautiful-chat",
+      "name": "Beautiful Chat",
+      "slug": "ABorakati/beautiful-chat",
+      "registryUrl": "https://paseo.sh/plugins/ABorakati/beautiful-chat",
+      "category": "chat-ui",
+      "summary": "Restyles the chat stream with syntax-highlighted tool cards, animated wait panels, multi-step eval cells, reasoning traces, prompt bubbles, and file/image viewers.",
+      "paseoApis": ["addTimelineTransformer", "addTimelineRenderer", "addSettingsScreen"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "fallback"
+      },
+      "capabilities": {
+        "clean-chat-typography": "full"
+      },
+      "notes": "Optimized around Oh My Pi (OMP) tool output. Mutually exclusive with Refined Chat and Chat Polish."
+    },
+    {
+      "id": "markdown-styler",
+      "name": "Markdown Styler",
+      "slug": "Moyf/paseo-markdown-styler",
+      "registryUrl": "https://paseo.sh/plugins/Moyf/paseo-markdown-styler",
+      "category": "chat-ui",
+      "summary": "Lightweight CSS stylesheet injection to customize headings, bold/highlight colors, and level indicators without replacing Paseo's native timeline renderer.",
+      "paseoApis": ["client/web", "addSettingsScreen"],
+      "modifiesPaseoChrome": false,
+      "platforms": {
+        "desktop": "full",
+        "web": "full",
+        "mobile": "unsupported"
+      },
+      "capabilities": {
+        "clean-chat-typography": "partial"
+      },
+      "notes": "Desktop/web CSS injection only; cleanly ignored on native mobile clients."
+    }
+  ],
+  "conflictRules": [
+    {
+      "id": "chat-timeline-renderer",
+      "severity": "error",
+      "pluginIds": ["refined-chat", "chat-polish", "beautiful-chat"],
+      "reason": "Competing timeline transformers and tool-card overrides cause duplicate or broken chat rendering when enabled together."
+    },
+    {
+      "id": "latex-renderer",
+      "severity": "error",
+      "pluginIds": ["advanced-markdown", "ratex-math-render"],
+      "reason": "Duplicate LaTeX interception on assistant messages can double-render or corrupt formulas."
+    },
+    {
+      "id": "inline-viz-skill-overlap",
+      "severity": "warning",
+      "pluginIds": ["genui", "graph-tables"],
+      "reason": "Overlapping agent skill prompts and fenced-block instructions for inline charts and tables may produce inconsistent outputs."
+    },
+    {
+      "id": "layout-chrome-overlap",
+      "severity": "warning",
+      "pluginIds": ["paseo-refined", "chat-polish"],
+      "reason": "Overlapping composer and layout chrome tweaks may crowd or clip controls on compact windows."
+    },
+    {
+      "id": "mermaid-overlap",
+      "severity": "warning",
+      "pluginIds": ["advanced-markdown", "chat-polish"],
+      "reason": "Both plugins register Mermaid diagram handling; test visually if combined."
+    },
+    {
+      "id": "style-overlap",
+      "severity": "warning",
+      "pluginIds": ["refined-chat", "chat-polish", "beautiful-chat", "markdown-styler"],
+      "reason": "Injected Markdown CSS rules may clash with custom typography applied by timeline-restyling plugins."
+    },
+    {
+      "id": "code-block-renderer-overlap",
+      "severity": "warning",
+      "pluginIds": ["advanced-markdown", "genui", "graph-tables"],
+      "reason": "Multiple plugins register fenced code-block renderers; verify there are no language-tag collisions in chat."
+    }
+  ],
+  "profiles": [
+    {
+      "id": "recommended-ds-chat",
+      "name": "Recommended Data Science In-Chat Stack",
+      "description": "Balanced in-chat rendering preset (zero Paseo layout changes) combining Graph & Tables, optional Artifacts side tab, Advanced Markdown (LaTeX + Mermaid), and Refined Chat.",
+      "recommended": true,
+      "pluginIds": [
+        "graph-tables",
+        "artifacts",
+        "advanced-markdown",
+        "refined-chat"
+      ]
+    },
+    {
+      "id": "inline-genui-chat",
+      "name": "Inline Generative UI Chat Stack",
+      "description": "Prioritizes rich inline interactive UI widgets via GenUI alongside the optional Artifacts tab, offline WASM LaTeX (RaTeX), and non-invasive CSS typography (Markdown Styler; ignored on mobile).",
+      "recommended": false,
+      "pluginIds": [
+        "genui",
+        "artifacts",
+        "ratex-math-render",
+        "markdown-styler"
+      ]
+    },
+    {
+      "id": "minimal-inline-chat",
+      "name": "Minimal Strictly-Inline Chat Stack",
+      "description": "Zero extra workspace tabs: upgrades only what renders directly inside the conversation stream (Graph & Tables, Advanced Markdown, Refined Chat).",
+      "recommended": false,
+      "pluginIds": [
+        "graph-tables",
+        "advanced-markdown",
+        "refined-chat"
+      ]
+    }
+  ]
+}
