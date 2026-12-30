@@ -180,6 +180,7 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
       "openghost-table",
       "openghost-trace",
       "openghost-explain",
+      "openghost-json-fallback",
     ]) {
       assert.ok(
         clientEntry.includes(`id: "${id}"`),

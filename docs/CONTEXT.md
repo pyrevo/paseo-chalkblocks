@@ -130,6 +130,7 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - Rejected duplicate `series[].name` and conflicting `data` + `series` payloads in `ChartSpecSchema`; added vertical nudging and dynamic right padding for `endLabel`s; reused shared `normalizeAxis` in `ChartBlock`.
 - Switched horizontal `FlowBlock` from wrapping rows (dangling connectors) to a centered horizontal `ScrollView`; removed `opacity: 0.65` on the editorial `Source` toggle and added `hitSlop={10}`.
 - Added least-privilege `permissions: { contents: read }` and `concurrency` cancellation to `.github/workflows/ci.yml`.
+- **Blind field-test fix (DeepSeek V4.1 Flash ` ```json ` fence)**: confirmed from the live Paseo timeline that `agent.open.before` worked on a blind B-tree prompt—Morpheus spontaneously emitted a 100% valid `openghost-explain` JSON object, but tagged the fence as ` ```json ` instead of ` ```openghost-explain `. Added an explicit `NEVER use \`\`\`json` instruction in `OPENGHOST_SYSTEM_PROMPT` and registered a strict `openghost-json-fallback` renderer (`detectOpenGhostJson`) that upgrades only unambiguous, exact-key OpenGhost payloads and returns `null` for all normal JSON.
 
 ---
 

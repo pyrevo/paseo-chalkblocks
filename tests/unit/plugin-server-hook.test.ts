@@ -82,6 +82,7 @@ describe("handleAgentOpenBefore", () => {
       "series",
       "deltaTone",
       "Prefer",
+      "NEVER use ```json",
     ]) {
       assert.ok(
         OPENGHOST_SYSTEM_PROMPT.includes(token),

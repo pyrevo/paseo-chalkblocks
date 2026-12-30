@@ -18,6 +18,7 @@ Registers five cross-platform React Native fenced code-block renderers inside ch
 - Zero third-party runtime plugins required; zero shell commands, file I/O, network calls, or custom RPCs on the daemon.
 - Pure React Native UI (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) using host `theme.colors` and `theme.fontSize` — works across Desktop, Web, and Mobile with zero DOM hacks.
 - Every block includes a `Visual / Source` toggle, a streaming indicator while `!closed && phase === "streaming"`, an unclosed-fence error banner when `!closed && phase === "complete"`, and a scrollable raw-JSON fallback on validation errors.
+- Includes a strict `json` fallback renderer (`openghost-json-fallback`) for models that accidentally tag a valid OpenGhost payload with ` ```json `; normal JSON blocks remain untouched.
 
 ### Install or Reload Locally (Manual)
 
