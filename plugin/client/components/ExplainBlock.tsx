@@ -15,6 +15,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
     return (
       <BlockFrame
         badge="EXPLAIN"
+        variant="editorial"
         rawCode={input.code}
         closed={input.closed}
         phase={input.phase}
@@ -49,6 +50,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   return (
     <BlockFrame
       badge="EXPLAIN"
+      variant="editorial"
       title={spec.title}
       rawCode={input.code}
       closed={true}

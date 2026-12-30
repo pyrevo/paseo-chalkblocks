@@ -171,7 +171,31 @@ describe("server contribution contract", () => {
   });
 });
 
-describe("plugin TypeScript typecheck", () => {
+describe("plugin TypeScript typecheck and CI workflow", () => {
+  it("registers all 5 OpenGhost block renderers in index.client.tsx", () => {
+    const clientEntry = readFileSync(resolve(PLUGIN_DIR, "index.client.tsx"), "utf8");
+    for (const id of [
+      "openghost-flow",
+      "openghost-chart",
+      "openghost-table",
+      "openghost-trace",
+      "openghost-explain",
+    ]) {
+      assert.ok(
+        clientEntry.includes(`id: "${id}"`),
+        `Expected index.client.tsx to register renderer "${id}"`,
+      );
+    }
+  });
+
+  it("includes a GitHub Actions CI workflow running typecheck, tests, and catalog validation", () => {
+    const ciWorkflow = readFileSync(resolve(ROOT_DIR, ".github/workflows/ci.yml"), "utf8");
+    assert.ok(ciWorkflow.includes("npm --prefix plugin ci"));
+    assert.ok(ciWorkflow.includes("npm run typecheck:plugin"));
+    assert.ok(ciWorkflow.includes("npm test"));
+    assert.ok(ciWorkflow.includes("npm run validate"));
+  });
+
   it("passes tsc --noEmit against @getpaseo/plugin@0.23.2", () => {
     execFileSync("npm", ["--prefix", "plugin", "run", "typecheck"], {
       cwd: ROOT_DIR,

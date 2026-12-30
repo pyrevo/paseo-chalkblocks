@@ -4,18 +4,19 @@ Paseo OpenGhost renders OpenGhost-inspired visual explanations directly inside P
 
 ## What it does
 
-The plugin registers four fenced code-block renderers inside Markdown messages:
+The plugin registers five fenced code-block renderers inside Markdown messages:
 
-- `openghost-chart` (alias `og-chart`): interactive bar, line, scatter, and metric cards with tap-to-inspect values and scale labels.
-- `openghost-table` (alias `og-table`): searchable, sortable data tables with horizontal scrolling, numeric column summaries, and row detail inspection.
+- `openghost-flow` (alias `og-flow`): frameless inline flow diagrams with highlighted start and end nodes for pipelines, architectures, and step sequences.
+- `openghost-chart` (alias `og-chart`): frameless multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, and end-of-line value labels, plus `bar` charts and `metric` KPI cards with magnitude-aware number formatting and optional `deltaTone`.
+- `openghost-table` (alias `og-table`): searchable, sortable data tables with nested scrolling, numeric column summaries, and row detail inspection.
 - `openghost-trace` (alias `og-trace`): step-by-step code execution walkthroughs highlighting the active line, changed variables, call stack frames, and output.
-- `openghost-explain` (alias `og-explain`): structured study cards containing a summary, intuition callout, formula with symbol legend, conceptual flow, takeaways, and common pitfalls.
+- `openghost-explain` (alias `og-explain`): lightweight study cards containing a summary, intuition callout, formula with symbol legend, conceptual flow, takeaways, and common pitfalls.
 
-Every block provides a toggle between the visual view and raw JSON source. While an agent is still streaming an unclosed fence, a streaming state is shown; if a block contains invalid JSON or schema errors, the plugin displays a clear error banner alongside the raw source.
+Every block provides a toggle between the visual view and raw JSON source. While an agent is still streaming an unclosed fence, a streaming state is shown; if a message ends with an unclosed fence or invalid JSON, the plugin displays a clear error banner alongside the scrollable raw source.
 
 ## How it works
 
-Client components are built with React Native primitives (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) and host theme tokens so desktop, web, and mobile clients render safely with no DOM APIs. A minimal server hook (`agent.open.before`) appends concise instructions teaching interactive agents the four block formats when the session supports `appendSystemPrompt`.
+Client components are built with React Native primitives (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) and host theme tokens so desktop, web, and mobile clients render safely with no DOM APIs. A minimal server hook (`agent.open.before`) appends concise instructions teaching interactive agents when and how to emit the five block formats when the session supports `appendSystemPrompt`, and logs a diagnostic message when a provider does not support it.
 
 ## Setup
 
@@ -24,7 +25,7 @@ Client components are built with React Native primitives (`View`, `Text`, `Press
 
 ## Capabilities, data, and limits
 
-- Contributions: four `addCodeBlockRenderer` registrations on the client and one `agent.open.before` hook on the server.
+- Contributions: five `addCodeBlockRenderer` registrations on the client and one `agent.open.before` hook on the server.
 - Data access: reads only the fenced block text inside the active message stream. Sends no data over the network, reads or writes no files, and spawns no processes.
 - Permissions: no custom RPCs or daemon-management permissions are registered.
-- Limits: visual rendering activates when an agent emits one of the four fenced block languages; background agent sessions do not receive the system prompt addition.
+- Limits: visual rendering activates when an agent emits one of the five fenced block languages; background and history sessions do not receive the system prompt addition.

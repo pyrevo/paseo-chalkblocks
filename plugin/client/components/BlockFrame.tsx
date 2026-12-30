@@ -11,6 +11,7 @@ export interface BlockFrameProps {
   closed: boolean;
   phase: "streaming" | "complete";
   parseError?: string;
+  variant?: "editorial" | "card";
   theme: PluginTheme;
   compact: boolean;
   children?: ReactNode;
@@ -24,6 +25,7 @@ export function BlockFrame({
   closed,
   phase,
   parseError,
+  variant = "card",
   theme,
   compact,
   children,
@@ -48,6 +50,86 @@ export function BlockFrame({
       : undefined);
 
   const canShowVisual = closed && !effectiveError && children !== undefined;
+  const isEditorial = variant === "editorial" && !effectiveError;
+
+  const sourceBlock = (
+    <ScrollView
+      nestedScrollEnabled
+      style={{
+        maxHeight: 320,
+        backgroundColor: theme.colors.surface0,
+        borderRadius: isEditorial ? 8 : 0,
+        borderWidth: isEditorial ? 1 : 0,
+        borderColor: theme.colors.border,
+      }}
+    >
+      <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ padding: pad }}>
+        <Text
+          selectable
+          style={{
+            color: theme.colors.foreground,
+            fontSize: fontCode,
+            fontFamily: MONO_FONT,
+          }}
+        >
+          {rawCode}
+        </Text>
+      </ScrollView>
+    </ScrollView>
+  );
+
+  if (isEditorial) {
+    return (
+      <View style={{ marginVertical: 10, gap: 6 }}>
+        {title || subtitle ? (
+          <View style={{ gap: 2 }}>
+            {title ? (
+              <Text
+                style={{
+                  color: theme.colors.foreground,
+                  fontSize: fontBase,
+                  fontWeight: "600",
+                }}
+              >
+                {title}
+              </Text>
+            ) : null}
+            {subtitle ? (
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm }}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {isStreaming ? (
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm }}>
+            Drawing {badge.toLowerCase()}...
+          </Text>
+        ) : showSource ? (
+          sourceBlock
+        ) : (
+          children
+        )}
+
+        {canShowVisual ? (
+          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={showSource ? "Show visual view" : "Show raw JSON source"}
+              hitSlop={10}
+              onPress={() => setShowSource((prev) => !prev)}
+              style={{ paddingHorizontal: 6, paddingVertical: 3 }}
+            >
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
+                {showSource ? "Visual" : "Source"}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <View
@@ -158,46 +240,10 @@ export function BlockFrame({
           >
             {effectiveError}
           </Text>
-          <ScrollView
-            nestedScrollEnabled
-            style={{
-              maxHeight: 320,
-              backgroundColor: theme.colors.surface0,
-              borderRadius: 6,
-            }}
-          >
-            <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ padding: 10 }}>
-              <Text
-                selectable
-                style={{
-                  color: theme.colors.foreground,
-                  fontSize: fontCode,
-                  fontFamily: MONO_FONT,
-                }}
-              >
-                {rawCode}
-              </Text>
-            </ScrollView>
-          </ScrollView>
+          {sourceBlock}
         </View>
       ) : showSource ? (
-        <ScrollView
-          nestedScrollEnabled
-          style={{ maxHeight: 320, backgroundColor: theme.colors.surface0 }}
-        >
-          <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ padding: pad }}>
-            <Text
-              selectable
-              style={{
-                color: theme.colors.foreground,
-                fontSize: fontCode,
-                fontFamily: MONO_FONT,
-              }}
-            >
-              {rawCode}
-            </Text>
-          </ScrollView>
-        </ScrollView>
+        sourceBlock
       ) : (
         <View style={{ padding: pad }}>{children}</View>
       )}
