@@ -97,6 +97,7 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - Replaced fixed 2-decimal formatting with magnitude-aware `formatNumber` (preserves small values such as p-values and learning rates) and made `computeNumericSummaries` compute an unrounded overflow-safe mean.
 - Added shared `MONO_FONT` (`Menlo` on iOS, `monospace` elsewhere) and `clampFontSize` (`>= 10`).
 - Added `purpose !== "interactive"` guard in `handleAgentOpenBefore`, rejected `__proto__`/`constructor`/`prototype` keys and switched to `Object.hasOwn` in `table-engine.ts`/`TableBlock.tsx`, guarded `Infinity`/`NaN` overflow in `chart-math.ts` and `clampStepIndex(NaN, ...)`, respected explicit `changed: false` in `trace-engine.ts`, added case-insensitive numeric string sorting, stabilized `TableBlock` row keys with `WeakMap`, removed `!` non-null assertions, added `selectable` text, and expanded `plugin-contract.test.ts` audits across `client/`, `server/`, and `shared/`.
+- **Field-test fixes (Morpheus real output)**: preserved 4 significant digits in `formatNumber` so `0.913` and `0.909` no longer collapse to `0.91`, inserted a space before multi-letter word units (`0.913 AUC`, `0.243 nats`, `0.021 pp`) while keeping symbols tight (`42.7s`, `89.2%`), and added optional `deltaTone: "positive" | "negative" | "neutral"` so improvements like lower log-loss (`-0.018`) can render green.
 
 ---
 

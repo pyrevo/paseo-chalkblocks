@@ -1,4 +1,9 @@
-import { ChartSpecSchema, type ChartDatum, type ChartSpec } from "../../shared/chart.ts";
+import {
+  ChartSpecSchema,
+  type ChartDatum,
+  type ChartSpec,
+  type DeltaTone,
+} from "../../shared/chart.ts";
 import { parseJsonBlock, type ParseResult } from "./parse.ts";
 
 export function parseChartBlock(raw: string): ParseResult<ChartSpec> {
@@ -15,12 +20,22 @@ export function formatNumber(value: number, unit?: string): string {
     formatted = value.toExponential(2);
   } else if (Number.isInteger(value)) {
     formatted = String(value);
-  } else if (abs < 0.1) {
-    formatted = value.toPrecision(3).replace(/\.?0+$/, "");
+  } else if (abs < 1e6) {
+    formatted = Number(value.toPrecision(4)).toString();
   } else {
     formatted = value.toFixed(2).replace(/\.?0+$/, "");
   }
-  return unit ? `${formatted}${unit}` : formatted;
+  if (!unit) return formatted;
+  const needsSpace = /^[a-zA-Z]{2,}/.test(unit);
+  return needsSpace ? `${formatted} ${unit}` : `${formatted}${unit}`;
+}
+
+export function resolveDeltaTone(delta: string, explicitTone?: DeltaTone): DeltaTone {
+  if (explicitTone) return explicitTone;
+  const trimmed = delta.trim();
+  if (trimmed.startsWith("-") || trimmed.startsWith("−")) return "negative";
+  if (trimmed.startsWith("+")) return "positive";
+  return "neutral";
 }
 
 export interface ComputedBar {

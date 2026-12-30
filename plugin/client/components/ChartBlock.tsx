@@ -1,24 +1,25 @@
 import type { PluginCodeBlockRenderInput } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { ChartSpec } from "../../shared/chart.ts";
+import type { ChartSpec, DeltaTone } from "../../shared/chart.ts";
 import {
   computeBarLayout,
   computeScatterPoints,
   formatNumber,
   parseChartBlock,
+  resolveDeltaTone,
 } from "../lib/chart-math.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
-function resolveDeltaColor(delta: string, theme: PluginCodeBlockRenderInput["theme"]): string {
-  const trimmed = delta.trim();
-  if (trimmed.startsWith("-") || trimmed.startsWith("−")) {
-    return theme.colors.statusDanger;
-  }
-  if (trimmed.startsWith("+")) {
-    return theme.colors.statusSuccess;
-  }
+function resolveDeltaColor(
+  delta: string,
+  theme: PluginCodeBlockRenderInput["theme"],
+  explicitTone?: DeltaTone,
+): string {
+  const tone = resolveDeltaTone(delta, explicitTone);
+  if (tone === "negative") return theme.colors.statusDanger;
+  if (tone === "positive") return theme.colors.statusSuccess;
   return theme.colors.foregroundMuted;
 }
 
@@ -65,7 +66,7 @@ function MetricGrid({
           {datum.delta ? (
             <Text
               style={{
-                color: resolveDeltaColor(datum.delta, theme),
+                color: resolveDeltaColor(datum.delta, theme, datum.deltaTone),
                 fontSize: fontSm,
                 fontWeight: "500",
                 marginTop: 2,

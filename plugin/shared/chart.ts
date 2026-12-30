@@ -4,6 +4,8 @@ export const CHART_LANGUAGES = ["openghost-chart", "og-chart"] as const;
 
 const FiniteNumberSchema = z.number().finite();
 
+export const DeltaToneSchema = z.enum(["positive", "negative", "neutral"]);
+
 export const ChartDatumSchema = z.object({
   label: z.string().min(1).max(120),
   value: FiniteNumberSchema,
@@ -11,8 +13,11 @@ export const ChartDatumSchema = z.object({
   y: FiniteNumberSchema.optional(),
   group: z.string().min(1).max(60).optional(),
   delta: z.string().min(1).max(40).optional(),
+  deltaTone: DeltaToneSchema.optional(),
   unit: z.string().max(24).optional(),
 });
+
+export type DeltaTone = z.infer<typeof DeltaToneSchema>;
 
 export const ChartSpecSchema = z.object({
   title: z.string().min(1).max(160),

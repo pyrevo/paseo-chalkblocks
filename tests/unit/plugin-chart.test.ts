@@ -5,6 +5,7 @@ import {
   computeScatterPoints,
   formatNumber,
   parseChartBlock,
+  resolveDeltaTone,
 } from "../../plugin/client/lib/chart-math.ts";
 
 describe("parseChartBlock", () => {
@@ -185,12 +186,55 @@ describe("computeScatterPoints", () => {
   });
 });
 
-describe("formatNumber", () => {
-  it("preserves small data-science values instead of rounding them to zero", () => {
+describe("formatNumber and resolveDeltaTone", () => {
+  it("preserves small data-science values and 3-4 significant digits", () => {
+    assert.equal(formatNumber(0.913), "0.913");
+    assert.equal(formatNumber(0.909), "0.909");
+    assert.equal(formatNumber(0.243), "0.243");
     assert.equal(formatNumber(0.0003), "3.00e-4");
     assert.equal(formatNumber(0.0045), "0.0045");
+    assert.equal(formatNumber(42.7), "42.7");
     assert.equal(formatNumber(42), "42");
-    assert.equal(formatNumber(0.8923, "%"), "0.89%");
     assert.equal(formatNumber(0), "0");
+  });
+
+  it("adds a space before multi-letter word units while keeping symbols tight", () => {
+    assert.equal(formatNumber(0.913, "AUC"), "0.913 AUC");
+    assert.equal(formatNumber(0.243, "nats"), "0.243 nats");
+    assert.equal(formatNumber(0.021, "pp"), "0.021 pp");
+    assert.equal(formatNumber(8.4, "ms"), "8.4 ms");
+    assert.equal(formatNumber(42.7, "s"), "42.7s");
+    assert.equal(formatNumber(89.2, "%"), "89.2%");
+    assert.equal(formatNumber(90, "°"), "90°");
+  });
+
+  it("supports explicit deltaTone override and sensible sign fallback", () => {
+    const valid = parseChartBlock(
+      JSON.stringify({
+        title: "KPIs",
+        type: "metric",
+        data: [
+          { label: "Log-Loss", value: 0.243, unit: "nats", delta: "-0.018", deltaTone: "positive" },
+          { label: "Latency", value: 42.7, unit: "s", delta: "+6.5s", deltaTone: "negative" },
+        ],
+      }),
+    );
+    assert.equal(valid.ok, true);
+
+    const invalid = parseChartBlock(
+      JSON.stringify({
+        title: "Bad Tone",
+        type: "metric",
+        data: [{ label: "AUC", value: 0.9, delta: "+0.1", deltaTone: "good" }],
+      }),
+    );
+    assert.equal(invalid.ok, false);
+
+    assert.equal(resolveDeltaTone("-0.018", "positive"), "positive");
+    assert.equal(resolveDeltaTone("+6.5s", "negative"), "negative");
+    assert.equal(resolveDeltaTone("-0.018"), "negative");
+    assert.equal(resolveDeltaTone("−5%"), "negative");
+    assert.equal(resolveDeltaTone("+0.041"), "positive");
+    assert.equal(resolveDeltaTone("0%"), "neutral");
   });
 });
