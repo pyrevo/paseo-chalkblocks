@@ -161,6 +161,13 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - Added `nestedScrollEnabled` to horizontal `ScrollView`s in `ExplainBlock` and `FlowBlock`, `accessibilityState={{ selected }}` on interactive chart controls, strict integer `parseSelectedIndex` guard across chart type switches, and finite-value/empty guards in `computeHeatmapLayout`.
 - Synchronized Cycle 4 references in `README.md`, matrix dimension/non-negative histogram guidance in `OPENGHOST_SYSTEM_PROMPT`, and expanded TDD edge-case tests in `tests/unit/plugin-math.test.ts` and `tests/unit/plugin-chart.test.ts`.
 
+### Field Tests (pre-merge, real provider)
+
+- **Merged**: squash merge `f409751` (PR [#8](https://github.com/pyrevo/paseo-openghost/pull/8)); `feat/cycle-4-ds-charts-math-polish` deleted; issue #7 auto-closed.
+- **Blind test** (fresh Paseo chat, `opencode-go/deepseek-v4.1-flash`, mode `morpheus`; prompt on a 3×3 confusion-matrix reading + log-loss with `y_true`/`y_pred`): Morpheus spontaneously emitted 2 blocks — `openghost-table` and `openghost-explain` — with correct fence tags (no ` ```json ` fence, fallback renderer not triggered). Both payloads pass `parseJsonBlock` against `TableSpecSchema` / `ExplainSpecSchema`; anti-noise guidance respected (2 blocks, clear prose); `y_true` preserved untouched by `formatMathExpression`; 4-node flow, 4 takeaways, 4 pitfalls.
+- **Stress test** (fresh read-only session, same provider/mode, prompt requesting 3 explicit blocks): all three validated — `heatmap` 5×6 with `unit: "r"` and values in [-0.92, 1.00]; 8-bin signed-residual `histogram` including a zero bin and a negative bin (`statusDanger` path); Ridge `openghost-explain` whose raw `$$...$$` LaTeX expression was formatted to `L = (1) / (N) ∑ᵢ₌₁ⁿ (yᵢ - ŷᵢ)² + λ β₀² + (1) / (√(2π))`, with legend `y_true`/`y_pred`/`\hat{\theta}`/`X^T` rendered as `y_true`/`y_pred`/`θ̂`/`Xᵀ` and a 4-node flow. No repository files were modified by either test run.
+- **Cosmetic note (non-blocking)**: `\frac{1}{N}` renders as `(1) / (N)` because of the parenthesised `\frac` substitution in `math-format.ts` — candidate polish for a future cycle.
+
 ---
 
 ## Domain Glossary
