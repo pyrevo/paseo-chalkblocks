@@ -13,6 +13,6 @@
     "test": "node --test tests/unit/*.test.ts tests/integration/*.test.ts",
     "validate": "node src/cli.ts validate",
     "report": "node src/cli.ts report",
-    "plan": "node src/cli.ts plan --profile recommended-ds-study"
+    "plan": "node src/cli.ts plan --profile recommended-ds-chat"
   }
 }

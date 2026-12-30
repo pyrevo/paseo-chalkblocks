@@ -2,7 +2,6 @@ export const PLATFORM_SUPPORT_VALUES = ["full", "fallback", "unsupported"] as co
 export type PlatformSupport = (typeof PLATFORM_SUPPORT_VALUES)[number];
 
 export const PLUGIN_CATEGORIES = [
-  "terminal",
   "chat-ui",
   "visual-explanation",
   "math-markdown",
@@ -17,7 +16,6 @@ export const OPENGHOST_CAPABILITY_IDS = [
   "interactive-tables",
   "diagrams",
   "latex-math",
-  "fast-terminal",
   "clean-chat-typography",
   "step-by-step-code-viz",
   "image-region-annotation",
@@ -47,6 +45,7 @@ export interface PluginEntry {
   category: PluginCategory;
   summary: string;
   paseoApis: string[];
+  modifiesPaseoChrome: boolean;
   platforms: PlatformMatrix;
   capabilities: Partial<Record<OpenGhostCapabilityId, CapabilityCoverageLevel>>;
   notes?: string;

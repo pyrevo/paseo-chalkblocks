@@ -9,10 +9,10 @@ function createValidCatalog(): PluginCatalog {
     targetPaseoVersion: ">=0.23.2",
     capabilities: [
       {
-        id: "fast-terminal",
-        label: "Fast terminal",
+        id: "diagrams",
+        label: "Diagrams",
         priority: "high",
-        description: "Low-latency GPU-accelerated terminal rendering.",
+        description: "Workflow and architecture diagrams inline in chat.",
       },
       {
         id: "side-by-side-visuals",
@@ -23,20 +23,21 @@ function createValidCatalog(): PluginCatalog {
     ],
     plugins: [
       {
-        id: "ghosty-terminal",
-        name: "Ghosty Terminal",
-        slug: "aborakati/ghosty-terminal",
-        registryUrl: "https://paseo.sh/plugins/aborakati/ghosty-terminal",
-        category: "terminal",
-        summary: "GPU-accelerated terminal powered by libghostty-vt.",
-        paseoApis: ["addWorkspacePanel"],
+        id: "graph-tables",
+        name: "Graph & Tables",
+        slug: "zminds/graph-tables",
+        registryUrl: "https://paseo.sh/plugins/zminds/graph-tables",
+        category: "visual-explanation",
+        summary: "Interactive charts, tables, and diagrams in chat.",
+        paseoApis: ["addCodeBlockRenderer"],
+        modifiesPaseoChrome: false,
         platforms: {
           desktop: "full",
           web: "full",
           mobile: "fallback",
         },
         capabilities: {
-          "fast-terminal": "full",
+          diagrams: "partial",
         },
       },
       {
@@ -47,6 +48,7 @@ function createValidCatalog(): PluginCatalog {
         category: "side-panel",
         summary: "Side-by-side workspace tab beside chat.",
         paseoApis: ["addWorkspacePanel"],
+        modifiesPaseoChrome: false,
         platforms: {
           desktop: "full",
           web: "full",
@@ -61,7 +63,7 @@ function createValidCatalog(): PluginCatalog {
       {
         id: "sample-overlap",
         severity: "warning",
-        pluginIds: ["ghosty-terminal", "artifacts"],
+        pluginIds: ["graph-tables", "artifacts"],
         reason: "Sample overlap rule for schema validation tests.",
       },
     ],
@@ -71,7 +73,7 @@ function createValidCatalog(): PluginCatalog {
         name: "Minimal",
         description: "Minimal valid profile.",
         recommended: true,
-        pluginIds: ["ghosty-terminal", "artifacts"],
+        pluginIds: ["graph-tables", "artifacts"],
       },
     ],
   };
@@ -157,7 +159,7 @@ describe("validateCatalog", () => {
     assert.ok(firstPlugin);
     dupPlugins.plugins.push({
       ...firstPlugin,
-      slug: "other/ghosty-terminal",
+      slug: "other/graph-tables",
     });
     const dupPluginResult = validateCatalog(dupPlugins);
     assert.equal(dupPluginResult.valid, false);
@@ -166,7 +168,7 @@ describe("validateCatalog", () => {
     const dupSlugs = createValidCatalog();
     dupSlugs.plugins.push({
       ...firstPlugin,
-      id: "ghosty-copy",
+      id: "graph-copy",
     });
     const dupSlugResult = validateCatalog(dupSlugs);
     assert.equal(dupSlugResult.valid, false);
@@ -220,7 +222,7 @@ describe("validateCatalog", () => {
     const badConflictRef = createValidCatalog();
     const firstRule = badConflictRef.conflictRules[0];
     assert.ok(firstRule);
-    firstRule.pluginIds = ["ghosty-terminal", "ghost-plugin"];
+    firstRule.pluginIds = ["graph-tables", "ghost-plugin"];
     const conflictRefResult = validateCatalog(badConflictRef);
     assert.equal(conflictRefResult.valid, false);
     assert.ok(conflictRefResult.errors.some((error) => error.includes("ghost-plugin")));
@@ -228,7 +230,7 @@ describe("validateCatalog", () => {
     const shortConflictRule = createValidCatalog();
     const shortRule = shortConflictRule.conflictRules[0];
     assert.ok(shortRule);
-    shortRule.pluginIds = ["ghosty-terminal"];
+    shortRule.pluginIds = ["graph-tables"];
     const shortConflictResult = validateCatalog(shortConflictRule);
     assert.equal(shortConflictResult.valid, false);
     assert.ok(shortConflictResult.errors.some((error) => error.includes("at least 2")));
@@ -258,5 +260,38 @@ describe("validateCatalog", () => {
     const missingResult = validateCatalog(missingKey);
     assert.equal(missingResult.valid, false);
     assert.ok(missingResult.errors.some((error) => error.includes("platforms.web")));
+  });
+
+  it("requires boolean modifiesPaseoChrome and forbids chrome-modifying plugins inside profiles", () => {
+    const missingFlag = createValidCatalog();
+    const firstPlugin = missingFlag.plugins[0];
+    assert.ok(firstPlugin);
+    delete (firstPlugin as unknown as Record<string, unknown>).modifiesPaseoChrome;
+    const missingResult = validateCatalog(missingFlag);
+    assert.equal(missingResult.valid, false);
+    assert.ok(missingResult.errors.some((error) => error.includes("modifiesPaseoChrome")));
+
+    // Allowed in catalog.plugins for auditability when NOT included in any profile
+    const auditedOnly = createValidCatalog();
+    auditedOnly.plugins.push({
+      id: "paseo-refined",
+      name: "Paseo Refined",
+      slug: "moxonbox/paseo-refined",
+      registryUrl: "https://paseo.sh/plugins/moxonbox/paseo-refined",
+      category: "layout",
+      summary: "Modifies Paseo layout chrome.",
+      paseoApis: ["addWorkspacePanel"],
+      modifiesPaseoChrome: true,
+      platforms: { desktop: "full", web: "full", mobile: "fallback" },
+      capabilities: {},
+    });
+    assert.deepEqual(validateCatalog(auditedOnly), { valid: true, errors: [] });
+
+    // Rejected when included in a profile
+    const includedInProfile = structuredClone(auditedOnly);
+    includedInProfile.profiles[0]?.pluginIds.push("paseo-refined");
+    const includedResult = validateCatalog(includedInProfile);
+    assert.equal(includedResult.valid, false);
+    assert.ok(includedResult.errors.some((error) => error.includes("modifiesPaseoChrome")));
   });
 });

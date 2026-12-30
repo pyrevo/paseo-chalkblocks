@@ -110,6 +110,7 @@ export function validateCatalog(raw: unknown): ValidationResult {
   }
 
   const knownPluginIds = new Set<string>();
+  const chromeModifyingPluginIds = new Set<string>();
   const knownPluginSlugs = new Set<string>();
   const validCategories = new Set<string>(PLUGIN_CATEGORIES);
   const validPlatformValues = new Set<string>(PLATFORM_SUPPORT_VALUES);
@@ -162,6 +163,12 @@ export function validateCatalog(raw: unknown): ValidationResult {
       !entry.paseoApis.every(isNonEmptyString)
     ) {
       errors.push(`${label}.paseoApis must be a non-empty array of non-empty strings.`);
+    }
+
+    if (typeof entry.modifiesPaseoChrome !== "boolean") {
+      errors.push(`${label}.modifiesPaseoChrome must be a boolean.`);
+    } else if (entry.modifiesPaseoChrome && isValidId(entry.id)) {
+      chromeModifyingPluginIds.add(entry.id);
     }
 
     if (!isRecord(entry.platforms)) {
@@ -279,6 +286,11 @@ export function validateCatalog(raw: unknown): ValidationResult {
           errors.push(`${label}.pluginIds contains duplicate plugin ID: ${pluginId}.`);
         } else {
           seenProfilePlugins.add(pluginId);
+          if (chromeModifyingPluginIds.has(pluginId)) {
+            errors.push(
+              `${label}.pluginIds includes plugin "${pluginId}" with modifiesPaseoChrome: true (out of scope for in-chat rendering).`,
+            );
+          }
         }
       }
     }

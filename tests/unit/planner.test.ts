@@ -9,29 +9,30 @@ function createPlannerCatalog(): PluginCatalog {
     targetPaseoVersion: ">=0.23.2",
     capabilities: [
       {
-        id: "fast-terminal",
-        label: "Fast terminal",
+        id: "latex-math",
+        label: "LaTeX math",
         priority: "high",
-        description: "Low-latency terminal.",
+        description: "Math equations rendered inline.",
       },
       {
         id: "clean-chat-typography",
         label: "Clean chat typography",
-        priority: "medium",
+        priority: "high",
         description: "Cleaner chat layout.",
       },
     ],
     plugins: [
       {
-        id: "ghosty-terminal",
-        name: "Ghosty Terminal",
-        slug: "aborakati/ghosty-terminal",
-        registryUrl: "https://paseo.sh/plugins/aborakati/ghosty-terminal",
-        category: "terminal",
-        summary: "GPU terminal.",
-        paseoApis: ["addWorkspacePanel"],
+        id: "advanced-markdown",
+        name: "Advanced Markdown",
+        slug: "custyhs/advanced-markdown",
+        registryUrl: "https://paseo.sh/plugins/custyhs/advanced-markdown",
+        category: "math-markdown",
+        summary: "LaTeX and Mermaid rendering.",
+        paseoApis: ["addTimelineTransformer"],
+        modifiesPaseoChrome: false,
         platforms: { desktop: "full", web: "full", mobile: "fallback" },
-        capabilities: { "fast-terminal": "full" },
+        capabilities: { "latex-math": "full" },
       },
       {
         id: "refined-chat",
@@ -41,6 +42,7 @@ function createPlannerCatalog(): PluginCatalog {
         category: "chat-ui",
         summary: "Readable chat UI.",
         paseoApis: ["addTimelineTransformer"],
+        modifiesPaseoChrome: false,
         platforms: { desktop: "full", web: "full", mobile: "fallback" },
         capabilities: { "clean-chat-typography": "full" },
       },
@@ -52,6 +54,7 @@ function createPlannerCatalog(): PluginCatalog {
         category: "chat-ui",
         summary: "Alternative chat polish.",
         paseoApis: ["addTimelineTransformer"],
+        modifiesPaseoChrome: false,
         platforms: { desktop: "full", web: "full", mobile: "fallback" },
         capabilities: { "clean-chat-typography": "full" },
       },
@@ -63,8 +66,21 @@ function createPlannerCatalog(): PluginCatalog {
         category: "chat-ui",
         summary: "CSS styling.",
         paseoApis: ["client/web"],
+        modifiesPaseoChrome: false,
         platforms: { desktop: "full", web: "full", mobile: "unsupported" },
         capabilities: { "clean-chat-typography": "partial" },
+      },
+      {
+        id: "paseo-refined",
+        name: "Paseo Refined",
+        slug: "moxonbox/paseo-refined",
+        registryUrl: "https://paseo.sh/plugins/moxonbox/paseo-refined",
+        category: "layout",
+        summary: "Alters Paseo layout chrome.",
+        paseoApis: ["addWorkspacePanel"],
+        modifiesPaseoChrome: true,
+        platforms: { desktop: "full", web: "full", mobile: "fallback" },
+        capabilities: {},
       },
     ],
     conflictRules: [
@@ -87,14 +103,14 @@ function createPlannerCatalog(): PluginCatalog {
         name: "Clean Stack",
         description: "Safe profile.",
         recommended: true,
-        pluginIds: ["ghosty-terminal", "refined-chat"],
+        pluginIds: ["advanced-markdown", "refined-chat"],
       },
       {
         id: "warning-only",
         name: "Warning Stack",
         description: "Overlap warning profile.",
         recommended: false,
-        pluginIds: ["ghosty-terminal", "refined-chat", "markdown-styler"],
+        pluginIds: ["advanced-markdown", "refined-chat", "markdown-styler"],
       },
       {
         id: "blocked",
@@ -114,13 +130,14 @@ describe("buildInstallPlan", () => {
     assert.equal(plan.profileId, "clean");
     assert.equal(plan.profileName, "Clean Stack");
     assert.deepEqual(plan.warnings, []);
+    assert.deepEqual(plan.overriddenConflicts, []);
     assert.deepEqual(plan.installCommands, [
-      "paseo plugin add aborakati/ghosty-terminal",
+      "paseo plugin add custyhs/advanced-markdown",
       "paseo plugin add genodevelop/refined-chat",
     ]);
     assert.equal(plan.verifyCommand, "paseo plugin ls");
     assert.deepEqual(plan.uninstallCommands, [
-      "paseo plugin remove ghosty-terminal",
+      "paseo plugin remove advanced-markdown",
       "paseo plugin remove refined-chat",
     ]);
     assert.ok(
@@ -160,17 +177,32 @@ describe("buildInstallPlan", () => {
     const maliciousSlug = createPlannerCatalog();
     const firstSlugPlugin = maliciousSlug.plugins[0];
     assert.ok(firstSlugPlugin);
-    firstSlugPlugin.slug = "aborakati/ghosty-terminal; echo pwned";
+    firstSlugPlugin.slug = "custyhs/advanced-markdown; echo pwned";
     assert.throws(() => buildInstallPlan(maliciousSlug, "clean"), /slug/i);
 
     const maliciousId = createPlannerCatalog();
     const firstIdPlugin = maliciousId.plugins[0];
     assert.ok(firstIdPlugin);
-    firstIdPlugin.id = "ghosty-terminal; rm -rf /";
+    firstIdPlugin.id = "advanced-markdown; rm -rf /";
     const firstProfile = maliciousId.profiles[0];
     assert.ok(firstProfile);
-    firstProfile.pluginIds[0] = "ghosty-terminal; rm -rf /";
+    firstProfile.pluginIds[0] = "advanced-markdown; rm -rf /";
     assert.throws(() => buildInstallPlan(maliciousId, "clean"), /id/i);
+  });
+
+  it("refuses to build a plan when a profile includes a plugin with modifiesPaseoChrome: true", () => {
+    const catalog = createPlannerCatalog();
+    catalog.profiles.push({
+      id: "chrome-violator",
+      name: "Chrome Violator",
+      description: "Includes layout-changing plugin.",
+      recommended: false,
+      pluginIds: ["paseo-refined"],
+    });
+    assert.throws(
+      () => buildInstallPlan(catalog, "chrome-violator"),
+      /modifiesPaseoChrome/i,
+    );
   });
 
   it("throws a clear error for an unknown profile", () => {

@@ -49,6 +49,14 @@ Repository files, commits, issues, and PRs are maintained in English; direct use
 - **`image-region-annotation`** (medium priority): interactive brush/comment annotations on plots or screenshots fed back to the agent.
 - **Tight chat-to-panel visual sync**: OpenGhost automatically renders visuals beside text; Paseo plugins currently rely on agent skills and manual tab/panel switching.
 
+### Scope Refinement (Cycle 1 Update before Merge)
+
+- **Strict in-chat rendering focus**: User clarified they do **not** want to modify Paseo's global UI, sidebar, or layout chrome—only improve how agent outputs render inside the conversation stream.
+- **Enforced via code**: Added `modifiesPaseoChrome: boolean` to `PluginEntry` and blocked chrome-modifying plugins from being included in any curated profile (`validateCatalog` and `buildInstallPlan`). `moxonbox/paseo-refined` remains in the catalog with `modifiesPaseoChrome: true` solely for auditability.
+- **Standalone terminal add-on separated**: Removed `ghosty-terminal` from the chat-rendering catalog and profiles; documented separately in [`docs/PLUGIN_EVALUATION.md`](PLUGIN_EVALUATION.md) as an optional out-of-scope terminal add-on.
+- **Simplified mobile fallback confirmed**: Rich Desktop/Web rendering with clean degraded fallback on iOS/Android is sufficient; no separate mobile rewrite or mobile-identical rendering requirement.
+- **Refocused profiles**: `recommended-ds-chat` (`75%`, 6 full / 0 partial / 2 gap of 8), `inline-genui-chat` (`69%`, 5 full / 1 partial / 2 gap of 8), and `minimal-inline-chat` (`69%`, 5 full / 1 partial / 2 gap of 8, strictly inline with zero extra tabs).
+
 ### Next Gate (Cycle 1 -> Cycle 2)
 
 Run the 5 field-validation benchmark prompts in [`docs/PLUGIN_EVALUATION.md`](PLUGIN_EVALUATION.md) inside macOS Paseo and decide whether to stay on the preset or start a custom `paseo-openghost` plugin targeting the remaining gaps.

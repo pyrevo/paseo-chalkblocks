@@ -47,6 +47,11 @@ export function buildInstallPlan(
     if (!plugin) {
       throw new Error(`Profile "${profileId}" references unknown plugin "${pluginId}".`);
     }
+    if (plugin.modifiesPaseoChrome) {
+      throw new Error(
+        `Plugin "${plugin.id}" has modifiesPaseoChrome: true and is excluded from in-chat plans.`,
+      );
+    }
     if (!isValidId(plugin.id)) {
       throw new Error(`Unsafe plugin ID: ${plugin.id}.`);
     }

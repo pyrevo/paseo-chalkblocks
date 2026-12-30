@@ -18,10 +18,11 @@ function readCatalog(): PluginCatalog {
 }
 
 describe("real catalog and documentation integration", () => {
-  it("validates presets/paseo-openghost-catalog.json with zero errors and zero blocking profile conflicts", () => {
+  it("validates presets/paseo-openghost-catalog.json with zero errors, zero blocking conflicts, and no chrome-modifying plugins in profiles", () => {
     const catalog = readCatalog();
     assert.deepEqual(validateCatalog(catalog), { valid: true, errors: [] });
 
+    const pluginsById = new Map(catalog.plugins.map((plugin) => [plugin.id, plugin]));
     for (const profile of catalog.profiles) {
       const conflicts = detectConflicts(catalog, profile.id);
       const blocking = conflicts.filter((item) => item.severity === "error");
@@ -30,18 +31,26 @@ describe("real catalog and documentation integration", () => {
         [],
         `Expected zero blocking conflicts for profile "${profile.id}"`,
       );
+      for (const pluginId of profile.pluginIds) {
+        const plugin = pluginsById.get(pluginId);
+        assert.equal(
+          plugin?.modifiesPaseoChrome,
+          false,
+          `Expected profile "${profile.id}" plugin "${pluginId}" not to modify Paseo chrome`,
+        );
+      }
     }
   });
 
   it("reports exact OpenGhost coverage and platform readiness for all curated profiles", () => {
     const catalog = readCatalog();
 
-    const recommended = evaluateCoverage(catalog, "recommended-ds-study");
-    assert.equal(recommended.fullCount, 7);
+    const recommended = evaluateCoverage(catalog, "recommended-ds-chat");
+    assert.equal(recommended.fullCount, 6);
     assert.equal(recommended.partialCount, 0);
     assert.equal(recommended.gapCount, 2);
-    assert.equal(recommended.totalCount, 9);
-    assert.equal(recommended.coveragePercent, 78);
+    assert.equal(recommended.totalCount, 8);
+    assert.equal(recommended.coveragePercent, 75);
     assert.deepEqual(recommended.gaps, ["step-by-step-code-viz", "image-region-annotation"]);
     assert.deepEqual(recommended.highPriorityGaps, ["step-by-step-code-viz"]);
     assert.deepEqual(recommended.platformSummary, {
@@ -50,25 +59,25 @@ describe("real catalog and documentation integration", () => {
       mobileHasUnsupportedPluginIds: [],
     });
 
-    const genui = evaluateCoverage(catalog, "generative-ui-maximal");
-    assert.equal(genui.fullCount, 6);
+    const genui = evaluateCoverage(catalog, "inline-genui-chat");
+    assert.equal(genui.fullCount, 5);
     assert.equal(genui.partialCount, 1);
     assert.equal(genui.gapCount, 2);
-    assert.equal(genui.totalCount, 9);
-    assert.equal(genui.coveragePercent, 72);
+    assert.equal(genui.totalCount, 8);
+    assert.equal(genui.coveragePercent, 69);
     assert.deepEqual(genui.platformSummary, {
       desktopReady: true,
       webReady: true,
       mobileHasUnsupportedPluginIds: ["markdown-styler"],
     });
 
-    const refined = evaluateCoverage(catalog, "paseo-refined-workflow");
-    assert.equal(refined.fullCount, 5);
-    assert.equal(refined.partialCount, 2);
-    assert.equal(refined.gapCount, 2);
-    assert.equal(refined.totalCount, 9);
-    assert.equal(refined.coveragePercent, 67);
-    assert.deepEqual(refined.platformSummary, {
+    const minimal = evaluateCoverage(catalog, "minimal-inline-chat");
+    assert.equal(minimal.fullCount, 5);
+    assert.equal(minimal.partialCount, 1);
+    assert.equal(minimal.gapCount, 2);
+    assert.equal(minimal.totalCount, 8);
+    assert.equal(minimal.coveragePercent, 69);
+    assert.deepEqual(minimal.platformSummary, {
       desktopReady: true,
       webReady: true,
       mobileHasUnsupportedPluginIds: [],
@@ -130,31 +139,31 @@ describe("CLI end-to-end integration", () => {
     const parsed = JSON.parse(raw) as { profiles: Array<{ report: { profileId: string } }> };
     assert.deepEqual(
       parsed.profiles.map((entry) => entry.report.profileId),
-      ["recommended-ds-study", "generative-ui-maximal", "paseo-refined-workflow"],
+      ["recommended-ds-chat", "inline-genui-chat", "minimal-inline-chat"],
     );
   });
 
-  it("runs report --profile recommended-ds-study --json and returns expected coverage, gaps, and warning", () => {
+  it("runs report --profile recommended-ds-chat --json and returns expected coverage, gaps, and warning", () => {
     const raw = execFileSync(
       process.execPath,
-      [CLI_PATH, "report", "--profile", "recommended-ds-study", "--json"],
+      [CLI_PATH, "report", "--profile", "recommended-ds-chat", "--json"],
       { encoding: "utf8", cwd: ROOT_DIR },
     );
     const parsed = JSON.parse(raw) as {
       report: { coveragePercent: number; gaps: string[] };
       conflicts: Array<{ ruleId: string; severity: string }>;
     };
-    assert.equal(parsed.report.coveragePercent, 78);
+    assert.equal(parsed.report.coveragePercent, 75);
     assert.deepEqual(parsed.report.gaps, ["step-by-step-code-viz", "image-region-annotation"]);
     assert.equal(parsed.conflicts.length, 1);
     assert.equal(parsed.conflicts[0]?.ruleId, "code-block-renderer-overlap");
     assert.equal(parsed.conflicts[0]?.severity, "warning");
   });
 
-  it("runs plan --profile recommended-ds-study --json and returns exact install and uninstall commands", () => {
+  it("runs plan --profile recommended-ds-chat --json and returns exact install and uninstall commands", () => {
     const raw = execFileSync(
       process.execPath,
-      [CLI_PATH, "plan", "--profile", "recommended-ds-study", "--json"],
+      [CLI_PATH, "plan", "--profile", "recommended-ds-chat", "--json"],
       { encoding: "utf8", cwd: ROOT_DIR },
     );
     const parsed = JSON.parse(raw) as {
@@ -164,7 +173,6 @@ describe("CLI end-to-end integration", () => {
       overriddenConflicts: unknown[];
     };
     assert.deepEqual(parsed.installCommands, [
-      "paseo plugin add aborakati/ghosty-terminal",
       "paseo plugin add zminds/graph-tables",
       "paseo plugin add run3134/artifacts",
       "paseo plugin add custyhs/advanced-markdown",
@@ -172,7 +180,6 @@ describe("CLI end-to-end integration", () => {
     ]);
     assert.equal(parsed.verifyCommand, "paseo plugin ls");
     assert.deepEqual(parsed.uninstallCommands, [
-      "paseo plugin remove ghosty-terminal",
       "paseo plugin remove graph-tables",
       "paseo plugin remove artifacts",
       "paseo plugin remove advanced-markdown",
