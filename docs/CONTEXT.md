@@ -170,6 +170,33 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Cycle 5 — Math/Android Polish & `v0.1.0` Publishing Readiness
+
+- **Date**: 2026-12-30
+- **Issue**: [#10](https://github.com/pyrevo/paseo-openghost/issues/10)
+- **Branch**: `feat/cycle-5-polish-publishing-v010`
+
+### Decisions & Rationale
+
+1. **Precedence-aware `\frac` formatting (`math-format.ts`)**  
+   *Why*: Cycle 4's stress test rendered `\frac{1}{N}` as `(1) / (N)`. Tracking nesting depth for top-level operators omits redundant parentheses on atomic operands (`1/N`, `ŷᵢ/N`, `1/√(2π)`) while preserving precedence on compound/unary/nested expressions (`(a + b) / c`, `1 / (1 + e⁻ˣ)`, `(1/2) / N`). Added `x` superscript (`ˣ`) and expanded precomposed `HAT_MAP`/`BAR_MAP` mappings (`p̂`, `x̂`, and `x̄` have no precomposed Unicode codepoints and stay combining sequences, handled by the Android fallback).
+2. **Android monospace combining-diacritic fallback (`ExplainBlock.tsx`)**  
+   *Why*: Real Android screenshots showed `\hat{\theta}` (`θ\u0302`) clipping/dropping its combining circumflex under Android's default monospace font while precomposed `ŷ` rendered cleanly. Exported `hasCombiningDiacritic` and fell back to the default sans font only on Android when combining marks are present, with `1.5×` `lineHeight` on formula and legend rows.
+3. **`v0.1.0` publishing readiness without mutating external registries**  
+   *Why*: Prepared `plugin/package.json` (publishable MIT package, `version: "0.1.0"`, `repository.directory: "plugin"`, `publishConfig.access: "public"`), synced `plugin/package-lock.json`, copied `plugin/LICENSE`, refined `plugin/paseo-plugin.json`, added root `pack:plugin:check` (`cd plugin && npm pack --dry-run`), documented release steps in `docs/PUBLISHING.md`, and locked the tarball contract with integration tests. No `npm publish` or live daemon edits are run automatically.
+
+### Adversarial Review Outcomes (Cycle 5)
+
+- Grouped adjacent fractions/operands in `formatFraction` (`\frac{1}{2}\frac{3}{4}` → `(1/2)(3/4)`, `\frac{1}{2}x` → `(1/2)x`) so omitted parens never merge digits or create ambiguity.
+- Guarded whitespace-only `\frac` operands (`if (!num || !den) return match;`) so `\frac{ }{ }` and `\frac{1}{   }` never emit bare slashes.
+- Tightened `needsFractionParens` to treat negative depth and non-zero final depth as unbalanced (`\frac{(a + b}{c}` → `((a + b) / c`).
+- Added `.normalize("NFC")` at entry to `formatMathExpression` so raw NFD inputs (e.g. `y\u0302`) normalize to precomposed characters; clarified comment in `ExplainBlock.tsx` to include `x̂`, `p̂`, `x̄`.
+- Expanded `tests/unit/plugin-math.test.ts` and `tests/integration/plugin-contract.test.ts` (lockfile `name`/`license` parity, temp npm cache cleanup with `mkdtempSync`/`rmSync`, removed hardcoded `"0.1.0"` pin, added `server/prompt-hook.ts` and `ExplainBlock.tsx` inclusion + `package-lock.json`/`.gitignore` exclusion assertions).
+- Pinned the `v0.1.0` tag folder URL in `docs/PUBLISHING.md` for `getpaseo/plugins` submissions and clarified `agent.open.before` prompt injection in `plugin/OVERVIEW.md`.
+- *Known limitation*: arbitrary nested `{...}` inside superscripts (e.g. `e^{-\frac{x}{2}}`, `e^{-z}`) remain untouched by the `[^{}]+` regex and would require a small brace scanner in a future cycle.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

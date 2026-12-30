@@ -52,6 +52,7 @@ const SUPERSCRIPTS: Readonly<Record<string, string>> = {
   "n": "ⁿ",
   "i": "ⁱ",
   "T": "ᵀ",
+  "x": "ˣ",
 };
 
 const SUBSCRIPTS: Readonly<Record<string, string>> = {
@@ -88,16 +89,78 @@ const SUBSCRIPTS: Readonly<Record<string, string>> = {
 };
 
 const HAT_MAP: Readonly<Record<string, string>> = {
-  y: "ŷ",
-  x: "x̂",
+  a: "â",
+  c: "ĉ",
+  e: "ê",
+  g: "ĝ",
+  h: "ĥ",
+  i: "î",
+  j: "ĵ",
+  o: "ô",
   p: "p̂",
+  s: "ŝ",
+  u: "û",
   w: "ŵ",
+  x: "x̂",
+  y: "ŷ",
+  z: "ẑ",
 };
 
 const BAR_MAP: Readonly<Record<string, string>> = {
+  a: "ā",
+  e: "ē",
+  i: "ī",
+  o: "ō",
+  u: "ū",
   x: "x̄",
   y: "ȳ",
 };
+
+const FRACTION_OPERATOR_RE = /[\s+\-−*·×/=±≤≥≠≈≡]/;
+
+function needsFractionParens(operand: string): boolean {
+  let depth = 0;
+  for (const ch of operand) {
+    if (ch === "(" || ch === "{") {
+      depth += 1;
+    } else if (ch === ")" || ch === "}") {
+      depth -= 1;
+      if (depth < 0) return true;
+    } else if (depth === 0 && FRACTION_OPERATOR_RE.test(ch)) {
+      return true;
+    }
+  }
+  return depth !== 0;
+}
+
+const ADJACENT_BEFORE_RE = /[a-zA-Z0-9_)}\u0370-\u03FF\u2070-\u209F]/;
+const ADJACENT_AFTER_RE = /^(?:\\frac|[a-zA-Z0-9_(\u0370-\u03FF])/;
+
+function formatFraction(
+  match: string,
+  numRaw: string,
+  denRaw: string,
+  offset: number,
+  source: string,
+): string {
+  const num = numRaw.trim();
+  const den = denRaw.trim();
+  if (!num || !den) return match;
+  const numNeeds = needsFractionParens(num);
+  const denNeeds = needsFractionParens(den);
+  const formatted =
+    !numNeeds && !denNeeds
+      ? `${num}/${den}`
+      : `${numNeeds ? `(${num})` : num} / ${denNeeds ? `(${den})` : den}`;
+  const before = offset > 0 ? (source[offset - 1] ?? "") : "";
+  const after = source.slice(offset + match.length);
+  const isAdjacent = ADJACENT_BEFORE_RE.test(before) || ADJACENT_AFTER_RE.test(after);
+  return isAdjacent ? `(${formatted})` : formatted;
+}
+
+export function hasCombiningDiacritic(text: string): boolean {
+  return /[\u0300-\u036f]/.test(text);
+}
 
 function mapChars(text: string, table: Readonly<Record<string, string>>): string | null {
   let out = "";
@@ -117,7 +180,7 @@ function hasUnescapedDollar(value: string): boolean {
 }
 
 export function formatMathExpression(raw: string): string {
-  let text = raw.trim();
+  let text = raw.trim().normalize("NFC");
 
   if (text.startsWith("$$") && text.endsWith("$$") && text.length > 4) {
     const inner = text.slice(2, -2);
@@ -140,15 +203,7 @@ export function formatMathExpression(raw: string): string {
   text = text.replace(/\\hat\{([a-zA-Z\u0370-\u03FF])\}/g, (_m, ch: string) => HAT_MAP[ch] ?? `${ch}\u0302`);
   text = text.replace(/\\bar\{([a-zA-Z\u0370-\u03FF])\}/g, (_m, ch: string) => BAR_MAP[ch] ?? `${ch}\u0304`);
 
-  for (let pass = 0; pass < 4; pass += 1) {
-    const next = text
-      .replace(/\\sqrt\{([^{}]+)\}/g, "√($1)")
-      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1) / ($2)");
-    if (next === text) break;
-    text = next;
-  }
-
-  text = text.replace(/\^\{([^{}]+)\}|\^([0-9+\-niT])/g, (match, braced?: string, single?: string) => {
+  text = text.replace(/\^\{([^{}]+)\}|\^([0-9+\-niTx])/g, (match, braced?: string, single?: string) => {
     const token = braced ?? single ?? "";
     return mapChars(token, SUPERSCRIPTS) ?? match;
   });
@@ -160,6 +215,18 @@ export function formatMathExpression(raw: string): string {
       return mapChars(token, SUBSCRIPTS) ?? match;
     },
   );
+
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = text
+      .replace(/\\sqrt\{([^{}]+)\}/g, "√($1)")
+      .replace(
+        /\\frac\{([^{}]+)\}\{([^{}]+)\}/g,
+        (match, num: string, den: string, offset: number, source: string) =>
+          formatFraction(match, num, den, offset, source),
+      );
+    if (next === text) break;
+    text = next;
+  }
 
   return text;
 }

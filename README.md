@@ -2,7 +2,7 @@
 
 A **first-party Paseo plugin** (`plugin/`) bringing [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost)-inspired **editorial in-chat visual explanations** for **Data Science and Study**—without modifying Paseo's global UI, sidebar, or layout chrome, and without installing third-party plugins.
 
-## First-Party Plugin (`paseo-openghost` — Cycle 4)
+## First-Party Plugin (`paseo-openghost` — Cycle 5 — `v0.1.0`)
 
 Registers five cross-platform React Native fenced code-block renderers inside chat (plus one strict `json` fallback renderer and one minimal, side-effect-free `agent.open.before` prompt hook with proactive anti-noise triggers and provider diagnostics):
 
@@ -23,9 +23,11 @@ Registers five cross-platform React Native fenced code-block renderers inside ch
 ### Install or Reload Locally (Manual)
 
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
-2. Install from this local folder:
+2. Install from this local folder or directly from the GitHub monorepo subpath:
    ```bash
    paseo plugin install "$(pwd)/plugin"
+   # Or from GitHub:
+   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main
    paseo plugin ls
    ```
 3. After updating plugin source files, reload with:
@@ -41,8 +43,9 @@ Registers five cross-platform React Native fenced code-block renderers inside ch
 GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm --prefix plugin ci`, `npm run typecheck:plugin`, `npm test`, and `npm run validate` on every PR and push to `main`.
 
 ```bash
-npm test                  # Unit + integration tests (Cycle 1 harness + Cycles 2–4 plugin)
+npm test                  # Unit + integration tests (Cycle 1 harness + Cycles 2–5 plugin)
 npm run typecheck:plugin  # tsc --noEmit against @getpaseo/plugin@0.23.2
+npm run pack:plugin:check # Dry-run tarball check inside plugin/
 npm run validate          # Validate Cycle 1 catalog schema, scope guard, and conflicts
 ```
 
@@ -50,7 +53,7 @@ npm run validate          # Validate Cycle 1 catalog schema, scope guard, and co
 
 ## Cycle 1 — Third-Party Plugin Evaluation Harness (Reference)
 
-Cycle 1 evaluated existing [Paseo plugins](https://paseo.sh/plugins) strictly scoped to **in-chat rendering** (zero Paseo chrome modifications) with a **simplified mobile fallback**, before building our own plugin in Cycles 2–4.
+Cycle 1 evaluated existing [Paseo plugins](https://paseo.sh/plugins) strictly scoped to **in-chat rendering** (zero Paseo chrome modifications) with a **simplified mobile fallback**, before building our own plugin in Cycles 2–5.
 
 | Profile ID | Focus | Coverage | Blocking Conflicts | Notes |
 | --- | --- | --- | --- | --- |
@@ -66,6 +69,7 @@ npm run plan        # Print dry-run install/verify/rollback commands for recomme
 ## Documentation & Data
 
 - [`plugin/OVERVIEW.md`](plugin/OVERVIEW.md) — Paseo plugin listing overview and capabilities/limits summary.
-- [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary (Cycles 1–4), architectural decisions, and domain glossary.
+- [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Release checklist, GitHub monorepo install, optional npm publish, and `getpaseo/plugins` submission steps.
+- [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary (Cycles 1–5), architectural decisions, and domain glossary.
 - [`docs/PLUGIN_EVALUATION.md`](docs/PLUGIN_EVALUATION.md) — Cycle 1 community plugin comparison, mobile fallback policy, and conflict matrix.
 - [`presets/paseo-openghost-catalog.json`](presets/paseo-openghost-catalog.json) — Machine-readable Cycle 1 catalog.

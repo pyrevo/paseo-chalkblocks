@@ -1,7 +1,7 @@
 {
   "id": "paseo-openghost",
   "name": "Paseo OpenGhost",
-  "description": "OpenGhost-inspired in-chat visual explanations (charts, interactive tables, step-by-step code & state traces, and study cards) for Data Science and Study.",
+  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, step-by-step code traces, and study cards) for Data Science and Study.",
   "media": [],
   "requirements": {
     "paseo": ">=0.23.2"
