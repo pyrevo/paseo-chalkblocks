@@ -101,6 +101,39 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Cycle 3 — OpenGhost Editorial UI, Multi-Series Charts, `openghost-flow` & CI
+
+- **Date**: 2026-12-30
+- **Issue**: [#5](https://github.com/pyrevo/paseo-openghost/issues/5)
+- **Branch**: `feat/cycle-3-openghost-editorial-ui`
+- **Goal**: Close the visual gap between the Cycle 2 MVP and OpenGhost's original editorial presentation (observed directly against an OpenGhost reference screenshot), sharpen proactive agent adoption, and add GitHub Actions CI ready for `main` branch protection.
+
+### Decisions & Rationale
+
+1. **Frameless editorial mode (`BlockFrame` `variant="editorial"`)**  
+   *Why*: In OpenGhost, diagrams and plots live directly on the chat background rather than inside heavy bordered cards with loud header pills. Applied `editorial` to `FlowBlock`, `ChartBlock`, and `ExplainBlock` while keeping `card` mode for interactive `TableBlock` and `TraceBlock` workbenches.
+2. **Standalone `openghost-flow` (`og-flow`) block**  
+   *Why*: Lets agents drop crisp horizontal flow diagrams (e.g. `Query → Root → Branch → Leaf → Row`) with highlighted start/end nodes directly between prose paragraphs without opening a full `explain` card.
+3. **Backward-compatible multi-series `openghost-chart` with nice axes**  
+   *Why*: Added optional `series` (1..6 curves) alongside existing `data`, plus `computeNiceTicks`, top legend, subtle horizontal gridlines, X/Y tick labels, and right-side end-of-line value labels.
+4. **Proactive `OPENGHOST_SYSTEM_PROMPT` triggers + diagnostic log**  
+   *Why*: Replaced passive phrasing (*"you may emit"*) with clear triggers for when to emit each block, and added a minimal log when an interactive provider has `appendSystemPrompt: false` (visible via `paseo plugin logs paseo-openghost`).
+5. **GitHub Actions CI (`.github/workflows/ci.yml`)**  
+   *Why*: Runs `npm --prefix plugin ci`, `npm run typecheck:plugin`, `npm test`, and `npm run validate` on every PR and push to `main`, enabling branch protection.
+
+### Adversarial Review Outcomes (Cycle 3)
+
+- Fixed `xTicks` overflow when `uniqueSortedX.length > 6` by expanding `[xMin, xMax]` to the nice ticks and thinning clustered ticks (`thinXTicks`).
+- Hardened `computeNiceTicks` with dynamic step-relative precision and bounded step escalation so `ticks[0] <= low`, `ticks.at(-1) >= high`, and all ticks are unique on high-offset/small-span and `targetCount=12` ranges.
+- Added `pointerEvents="box-none"` on series overlays and `pointerEvents="none"` on grid/tick/label layers so earlier series stay tappable on React Native Web.
+- Preserved `deltaTone` on `ComputedBar` and colored `bar.delta` in `BarView` via `resolveDeltaColor`.
+- Rejected duplicate `series[].name` and conflicting `data` + `series` payloads in `ChartSpecSchema`; added vertical nudging and dynamic right padding for `endLabel`s; reused shared `normalizeAxis` in `ChartBlock`.
+- Switched horizontal `FlowBlock` from wrapping rows (dangling connectors) to a centered horizontal `ScrollView`; removed `opacity: 0.65` on the editorial `Source` toggle and added `hitSlop={10}`.
+- Added least-privilege `permissions: { contents: read }` and `concurrency` cancellation to `.github/workflows/ci.yml`.
+- **Blind field-test fix (DeepSeek V4.1 Flash ` ```json ` fence)**: confirmed from the live Paseo timeline that `agent.open.before` worked on a blind B-tree prompt—Morpheus spontaneously emitted a 100% valid `openghost-explain` JSON object, but tagged the fence as ` ```json ` instead of ` ```openghost-explain `. Added an explicit `NEVER use \`\`\`json` instruction in `OPENGHOST_SYSTEM_PROMPT` and registered a strict `openghost-json-fallback` renderer (`detectOpenGhostJson`) that upgrades only unambiguous, exact-key OpenGhost payloads and returns `null` for all normal JSON.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
@@ -108,5 +141,5 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - **Conflict Rule**: A machine-checked constraint between 2 or more plugins marked `error` (mutually exclusive, blocks install plans by default) or `warning` (overlapping behavior surfaced during planning).
 - **Profile**: A named, reproducible subset of catalog plugins tailored to a specific workflow (`recommended-ds-chat`, `inline-genui-chat`, `minimal-inline-chat`).
 - **Dry-Run Install Plan**: Shell-safe `paseo plugin add`, verify (`paseo plugin ls`), and rollback (`paseo plugin remove`) commands plus prerequisites generated without modifying the user's live daemon.
-- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-openghost` (`openghost-chart`, `openghost-table`, `openghost-trace`, or `openghost-explain`).
+- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-openghost` (`openghost-flow`, `openghost-chart`, `openghost-table`, `openghost-trace`, or `openghost-explain`).
 - **Streaming Fence (`closed`)**: Boolean passed by Paseo to `addCodeBlockRenderer`; `false` while the closing fence line has not arrived yet, preventing flicker or parse errors during streaming.

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   computeBarLayout,
+  computeMultiSeriesPlot,
+  computeNiceTicks,
   computeScatterPoints,
   formatNumber,
   parseChartBlock,
@@ -18,14 +20,14 @@ describe("parseChartBlock", () => {
         unit: type === "metric" ? "%" : undefined,
         data: [
           { label: "Baseline", value: 78.5, x: 1, y: 78.5 },
-          { label: "XGBoost", value: 89.2, x: 2, y: 89.2, delta: "+10.7%", group: "gbdt" },
+          { label: "XGBoost", value: 89.2, x: 2, y: 89.2, delta: "+10.7%", deltaTone: "positive", group: "gbdt" },
         ],
       });
       const result = parseChartBlock(raw);
       assert.equal(result.ok, true, `Expected type "${type}" to parse`);
       if (!result.ok) return;
       assert.equal(result.value.type, type);
-      assert.equal(result.value.data.length, 2);
+      assert.equal(result.value.data?.length, 2);
     }
   });
 
@@ -77,6 +79,17 @@ describe("computeBarLayout", () => {
     assert.equal(layout.bars[0]?.sharePercent, 25);
     assert.equal(layout.bars[1]?.ratio, 1);
     assert.equal(layout.bars[1]?.sharePercent, 75);
+
+    const toneParsed = parseChartBlock(
+      JSON.stringify({
+        title: "Delta Bars",
+        type: "bar",
+        data: [{ label: "Loss", value: 0.24, delta: "-0.02", deltaTone: "positive" }],
+      }),
+    );
+    assert.equal(toneParsed.ok, true);
+    if (!toneParsed.ok) return;
+    assert.equal(computeBarLayout(toneParsed.value).bars[0]?.deltaTone, "positive");
   });
 
   it("handles negative values and all-zero values without NaN", () => {
@@ -236,5 +249,172 @@ describe("formatNumber and resolveDeltaTone", () => {
     assert.equal(resolveDeltaTone("−5%"), "negative");
     assert.equal(resolveDeltaTone("+0.041"), "positive");
     assert.equal(resolveDeltaTone("0%"), "neutral");
+  });
+});
+
+describe("multi-series charts and nice axis ticks", () => {
+  it("parses multi-series line specs and rejects bar/metric without data", () => {
+    const multi = parseChartBlock(
+      JSON.stringify({
+        title: "Lookup latency",
+        type: "line",
+        xLabel: "Rows, thousands",
+        yLabel: "Milliseconds",
+        series: [
+          {
+            name: "Full scan",
+            color: "accent",
+            data: [
+              { x: 10, value: 5 },
+              { x: 500, value: 240 },
+              { x: 1000, value: 480 },
+            ],
+          },
+          {
+            name: "With an index",
+            color: "warning",
+            data: [
+              { x: 10, value: 2 },
+              { x: 500, value: 3 },
+              { x: 1000, value: 3 },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(multi.ok, true);
+
+    const barWithoutData = parseChartBlock(
+      JSON.stringify({
+        title: "Bad bar",
+        type: "bar",
+        series: [{ name: "S1", data: [{ value: 1 }] }],
+      }),
+    );
+    assert.equal(barWithoutData.ok, false);
+
+    const neither = parseChartBlock(JSON.stringify({ title: "Empty", type: "line" }));
+    assert.equal(neither.ok, false);
+
+    const duplicateSeries = parseChartBlock(
+      JSON.stringify({
+        title: "Dup series",
+        type: "line",
+        series: [
+          { name: "A", data: [{ value: 1 }] },
+          { name: "A", data: [{ value: 2 }] },
+        ],
+      }),
+    );
+    assert.equal(duplicateSeries.ok, false);
+
+    const bothDataAndSeries = parseChartBlock(
+      JSON.stringify({
+        title: "Both",
+        type: "line",
+        data: [{ label: "x", value: 1 }],
+        series: [{ name: "S1", data: [{ value: 1 }] }],
+      }),
+    );
+    assert.equal(bothDataAndSeries.ok, false);
+  });
+
+  it("computes clean nice ticks across normal, flat, tiny, high-offset, and extreme ranges", () => {
+    assert.deepEqual(computeNiceTicks(0, 480, 6), [0, 100, 200, 300, 400, 500]);
+
+    const flat = computeNiceTicks(5, 5, 5);
+    assert.ok(flat.length >= 2);
+    assert.ok(flat.every((v) => Number.isFinite(v)));
+
+    const tiny = computeNiceTicks(0, 0.004, 5);
+    assert.equal(tiny[0], 0);
+    assert.ok((tiny[tiny.length - 1] ?? 0) >= 0.004);
+    assert.ok(tiny.length <= 12);
+
+    const highOffset = computeNiceTicks(1e12, 1e12 + 5, 5);
+    assert.equal(new Set(highOffset).size, highOffset.length);
+    assert.ok((highOffset[0] ?? Infinity) <= 1e12);
+    assert.ok((highOffset[highOffset.length - 1] ?? -Infinity) >= 1e12 + 5);
+
+    const twelveCount = computeNiceTicks(574.5, 2704.76, 12);
+    assert.ok((twelveCount[0] ?? Infinity) <= 574.5);
+    assert.ok((twelveCount[twelveCount.length - 1] ?? -Infinity) >= 2704.76);
+
+    const extreme = computeNiceTicks(-1e308, 1e308, 5);
+    assert.ok(extreme.length >= 2);
+    assert.ok(extreme.every((v) => Number.isFinite(v)));
+  });
+
+  it("keeps xTicks inside [xMin, xMax] for >6 X values and thins clustered ticks", () => {
+    const denseParsed = parseChartBlock(
+      JSON.stringify({
+        title: "Dense X",
+        type: "line",
+        data: [10, 20, 35, 50, 65, 80, 95].map((x) => ({ label: String(x), x, value: x })),
+      }),
+    );
+    assert.equal(denseParsed.ok, true);
+    if (!denseParsed.ok) return;
+
+    const densePlot = computeMultiSeriesPlot(denseParsed.value, 360, 200);
+    for (const tick of densePlot.xTicks) {
+      assert.ok(
+        tick >= densePlot.xMin && tick <= densePlot.xMax,
+        `Expected tick ${tick} inside [${densePlot.xMin}, ${densePlot.xMax}]`,
+      );
+    }
+
+    const clusteredParsed = parseChartBlock(
+      JSON.stringify({
+        title: "Clustered X",
+        type: "line",
+        data: [10, 11, 12, 1000].map((x) => ({ label: String(x), x, value: x })),
+      }),
+    );
+    assert.equal(clusteredParsed.ok, true);
+    if (!clusteredParsed.ok) return;
+
+    const clusteredPlot = computeMultiSeriesPlot(clusteredParsed.value, 290, 190);
+    assert.ok(clusteredPlot.xTicks.length < 4, "Expected clustered X ticks to be thinned");
+  });
+
+  it("maps multiple series onto shared nice Y-ticks with end labels", () => {
+    const parsed = parseChartBlock(
+      JSON.stringify({
+        title: "Index speedup",
+        type: "line",
+        xLabel: "Rows, thousands",
+        yLabel: "Milliseconds",
+        series: [
+          {
+            name: "Full scan",
+            color: "accent",
+            data: [
+              { x: 10, value: 5 },
+              { x: 1000, value: 480 },
+            ],
+          },
+          {
+            name: "With an index",
+            color: "warning",
+            data: [
+              { x: 10, value: 2 },
+              { x: 1000, value: 3 },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    const plot = computeMultiSeriesPlot(parsed.value, 360, 200);
+    assert.equal(plot.series.length, 2);
+    assert.equal(plot.yTicks[0], 0);
+    assert.equal(plot.yTicks[plot.yTicks.length - 1], 500);
+    assert.equal(plot.series[0]?.endLabel, "480");
+    assert.equal(plot.series[1]?.endLabel, "3");
+    assert.equal(plot.series[0]?.segments.length, 1);
+    assert.ok((plot.series[0]?.endPoint?.py ?? 999) < (plot.series[1]?.endPoint?.py ?? 0));
   });
 });

@@ -71,4 +71,23 @@ describe("handleAgentOpenBefore", () => {
     const result = await handleAgentOpenBefore({ request });
     assert.equal(result, undefined);
   });
+
+  it("documents all 5 blocks, multi-series charts, deltaTone, and proactive guidance", () => {
+    for (const token of [
+      "openghost-flow",
+      "openghost-chart",
+      "openghost-table",
+      "openghost-trace",
+      "openghost-explain",
+      "series",
+      "deltaTone",
+      "Prefer",
+      "NEVER use ```json",
+    ]) {
+      assert.ok(
+        OPENGHOST_SYSTEM_PROMPT.includes(token),
+        `Expected OPENGHOST_SYSTEM_PROMPT to include "${token}"`,
+      );
+    }
+  });
 });

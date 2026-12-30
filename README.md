@@ -1,24 +1,26 @@
 # paseo-openghost
 
-A **first-party Paseo plugin** (`plugin/`) bringing [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost)-inspired **in-chat visual explanations** for **Data Science and Study**—without modifying Paseo's global UI, sidebar, or layout chrome, and without installing third-party plugins.
+A **first-party Paseo plugin** (`plugin/`) bringing [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost)-inspired **editorial in-chat visual explanations** for **Data Science and Study**—without modifying Paseo's global UI, sidebar, or layout chrome, and without installing third-party plugins.
 
-## Cycle 2 — First-Party Plugin (`paseo-openghost`)
+## First-Party Plugin (`paseo-openghost` — Cycle 3)
 
-Registers four cross-platform React Native fenced code-block renderers inside chat (plus one minimal, side-effect-free `agent.open.before` prompt hook):
+Registers five cross-platform React Native fenced code-block renderers inside chat (plus one minimal, side-effect-free `agent.open.before` prompt hook with proactive triggers and provider diagnostics):
 
-| Fence Language | Alias | What It Renders In Chat |
-| --- | --- | --- |
-| `openghost-chart` | `og-chart` | Interactive `bar`, `line`, `scatter`, and `metric` views with tap-to-inspect details. |
-| `openghost-table` | `og-table` | Searchable, sortable tables with horizontal scroll, numeric column stats, and row detail inspector. |
-| `openghost-trace` | `og-trace` | Step-by-step code execution walkthrough highlighting active line, changed variables, call stack, and output (side-by-side on desktop, stacked on mobile). |
-| `openghost-explain` | `og-explain` | Structured study cards with summary, intuition callout, formula legend, conceptual flow, takeaways, and pitfalls. |
+| Fence Language | Alias | Style | What It Renders In Chat |
+| --- | --- | --- | --- |
+| `openghost-flow` | `og-flow` | Editorial | Frameless inline flow diagrams with highlighted start and end nodes (horizontal on desktop, vertical on mobile). |
+| `openghost-chart` | `og-chart` | Editorial | Multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, gridlines, and end-of-line value labels, plus `bar` charts and `metric` KPI cards with magnitude-aware formatting, word-unit spacing, and `deltaTone`. |
+| `openghost-table` | `og-table` | Card | Searchable, sortable tables with nested scrolling, unrounded overflow-safe numeric summaries, and row detail inspector. |
+| `openghost-trace` | `og-trace` | Card | Step-by-step code execution walkthrough highlighting active line, changed variables, call stack, and output (side-by-side on desktop, stacked on mobile). |
+| `openghost-explain` | `og-explain` | Editorial | Lightweight study cards with summary, intuition callout, formula legend, conceptual flow, takeaways, and pitfalls. |
 
 **Security & platform posture**:
 - Zero third-party runtime plugins required; zero shell commands, file I/O, network calls, or custom RPCs on the daemon.
 - Pure React Native UI (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) using host `theme.colors` and `theme.fontSize` — works across Desktop, Web, and Mobile with zero DOM hacks.
-- Every block includes a `Visual / Source` toggle, a streaming placeholder while `closed === false`, and a raw-JSON fallback on validation errors.
+- Every block includes a `Visual / Source` toggle, a streaming indicator while `!closed && phase === "streaming"`, an unclosed-fence error banner when `!closed && phase === "complete"`, and a scrollable raw-JSON fallback on validation errors.
+- Includes a strict `json` fallback renderer (`openghost-json-fallback`) for models that accidentally tag a valid OpenGhost payload with ` ```json `; normal JSON blocks remain untouched.
 
-### Install Locally (Manual — When Ready)
+### Install or Reload Locally (Manual)
 
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
 2. Install from this local folder:
@@ -26,7 +28,7 @@ Registers four cross-platform React Native fenced code-block renderers inside ch
    paseo plugin install "$(pwd)/plugin"
    paseo plugin ls
    ```
-3. After editing plugin source files, reload with:
+3. After updating plugin source files, reload with:
    ```bash
    npm run typecheck:plugin
    paseo plugin reload paseo-openghost
@@ -34,10 +36,12 @@ Registers four cross-platform React Native fenced code-block renderers inside ch
 
 *(No installation commands are executed automatically by this repo.)*
 
-### Verify
+### Verify & CI
+
+GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm --prefix plugin ci`, `npm run typecheck:plugin`, `npm test`, and `npm run validate` on every PR and push to `main`.
 
 ```bash
-npm test                  # Unit + integration tests (Cycle 1 harness + Cycle 2 plugin)
+npm test                  # Unit + integration tests (Cycle 1 harness + Cycle 2/3 plugin)
 npm run typecheck:plugin  # tsc --noEmit against @getpaseo/plugin@0.23.2
 npm run validate          # Validate Cycle 1 catalog schema, scope guard, and conflicts
 ```
@@ -46,7 +50,7 @@ npm run validate          # Validate Cycle 1 catalog schema, scope guard, and co
 
 ## Cycle 1 — Third-Party Plugin Evaluation Harness (Reference)
 
-Cycle 1 evaluated existing [Paseo plugins](https://paseo.sh/plugins) strictly scoped to **in-chat rendering** (zero Paseo chrome modifications) with a **simplified mobile fallback**, before deciding to build our own plugin in Cycle 2.
+Cycle 1 evaluated existing [Paseo plugins](https://paseo.sh/plugins) strictly scoped to **in-chat rendering** (zero Paseo chrome modifications) with a **simplified mobile fallback**, before building our own plugin in Cycles 2–3.
 
 | Profile ID | Focus | Coverage | Blocking Conflicts | Notes |
 | --- | --- | --- | --- | --- |
@@ -62,6 +66,6 @@ npm run plan        # Print dry-run install/verify/rollback commands for recomme
 ## Documentation & Data
 
 - [`plugin/OVERVIEW.md`](plugin/OVERVIEW.md) — Paseo plugin listing overview and capabilities/limits summary.
-- [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary (Cycle 1 & Cycle 2), architectural decisions, and domain glossary.
+- [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary (Cycles 1–3), architectural decisions, and domain glossary.
 - [`docs/PLUGIN_EVALUATION.md`](docs/PLUGIN_EVALUATION.md) — Cycle 1 community plugin comparison, mobile fallback policy, and conflict matrix.
 - [`presets/paseo-openghost-catalog.json`](presets/paseo-openghost-catalog.json) — Machine-readable Cycle 1 catalog.
