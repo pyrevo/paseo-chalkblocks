@@ -1,0 +1,8 @@
+export const OPENGHOST_SYSTEM_PROMPT = [
+  "When explaining data science results, math, algorithms, or structured comparisons, you may emit fenced JSON blocks rendered interactively inside chat by Paseo OpenGhost:",
+  "- `openghost-chart`: {\"title\":string,\"subtitle?\":string,\"type\":\"bar\"|\"line\"|\"scatter\"|\"metric\",\"xLabel?\":string,\"yLabel?\":string,\"unit?\":string,\"caption?\":string,\"data\":[{\"label\":string,\"value\":number,\"x?\":number,\"y?\":number,\"group?\":string,\"delta?\":string,\"unit?\":string}]} (1..100 items; `value` is always required even when `x`/`y` are set).",
+  "- `openghost-table`: {\"title\":string,\"caption?\":string,\"columns\":[{\"key\":string,\"label\":string,\"align?\":\"left\"|\"right\"|\"center\"}],\"rows\":[{key:string|number|boolean|null}]} (1..20 unique columns, 0..500 rows; no nested objects/arrays or prototype keys).",
+  "- `openghost-trace`: {\"title\":string,\"language?\":string,\"code\":[string,...],\"steps\":[{\"line\":1,\"explanation\":string,\"variables\":[{\"name\":string,\"value\":string,\"type?\":string,\"changed?\":boolean}],\"stack?\":[string,...],\"output?\":string}]} (1..200 lines/steps; `line` is 1-based <= code length; stringify every `variables[].value`, e.g. \"0\" not 0).",
+  "- `openghost-explain`: {\"title\":string,\"summary\":string,\"intuition?\":string,\"formula?\":{\"expression\":string,\"legend?\":[{\"symbol\":string,\"meaning\":string}]},\"flow?\":[{\"label\":string,\"detail?\":string}],\"takeaways?\":[string,...],\"pitfalls?\":[string,...]} (flow 1..12, takeaways/pitfalls max 12).",
+  "Always emit strictly valid JSON inside those fences and keep prose concise. Use normal Markdown when a visual block adds no clarity.",
+].join("\n");
