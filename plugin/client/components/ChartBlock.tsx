@@ -1,9 +1,10 @@
 import type { PluginCodeBlockRenderInput } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { ChartSpec, DeltaTone, SeriesColor } from "../../shared/chart.ts";
 import {
   computeBarLayout,
+  computeHeatmapLayout,
   computeMultiSeriesPlot,
   formatNumber,
   normalizeAxis,
@@ -127,6 +128,7 @@ function BarView({
           <Pressable
             key={`${bar.label}-${bar.index}`}
             accessibilityRole="button"
+            accessibilityState={{ selected }}
             onPress={() => onSelect(selected ? null : bar.index)}
             style={{
               gap: 4,
@@ -181,6 +183,275 @@ function BarView({
         Range: {formatNumber(layout.min, spec.unit)} to {formatNumber(layout.max, spec.unit)}
         {hasNegative ? " • Bars show magnitude (+ / −)" : ""}
         {spec.yLabel ? ` • ${spec.yLabel}` : ""}
+      </Text>
+    </View>
+  );
+}
+
+function HistogramView({
+  spec,
+  theme,
+  compact,
+  selectedIndex,
+  onSelect,
+}: {
+  spec: ChartSpec;
+  theme: PluginCodeBlockRenderInput["theme"];
+  compact: boolean;
+  selectedIndex: number | null;
+  onSelect: (index: number | null) => void;
+}) {
+  const layout = useMemo(() => computeBarLayout(spec), [spec]);
+  const fontSm = theme.fontSize?.sm ?? 12;
+  const fontXs = clampFontSize(fontSm - 1);
+  const barAreaHeight = compact ? 120 : 150;
+  const hasNegative = layout.min < 0;
+  const shouldScroll = layout.bars.length > 6;
+  const minBinWidth = compact ? 42 : 48;
+  const selectedBar = selectedIndex !== null ? layout.bars[selectedIndex] : undefined;
+
+  const chartBody = (
+    <View style={{ gap: 4 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-end",
+          gap: 4,
+          height: barAreaHeight,
+          paddingTop: 18,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        {layout.bars.map((bar) => {
+          const selected = selectedIndex === bar.index;
+          const heightPx = Math.max(bar.ratio === 0 ? 0 : 4, Math.round(bar.ratio * (barAreaHeight - 24)));
+          const barColor = selected
+            ? theme.colors.statusWarning
+            : bar.isNegative
+              ? theme.colors.statusDanger
+              : theme.colors.accent;
+          return (
+            <Pressable
+              key={`bin-${bar.index}-${bar.label}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`${bar.label}: ${bar.value}`}
+              hitSlop={8}
+              onPress={() => onSelect(selected ? null : bar.index)}
+              style={{
+                ...(shouldScroll ? { width: minBinWidth } : { flex: 1 }),
+                minHeight: 28,
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: 2,
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: selected ? theme.colors.foreground : theme.colors.foregroundMuted,
+                  fontSize: fontXs,
+                }}
+              >
+                {bar.isNegative ? `−${formatNumber(Math.abs(bar.value))}` : formatNumber(bar.value)}
+              </Text>
+              <View
+                style={{
+                  width: "100%",
+                  height: heightPx,
+                  borderTopLeftRadius: 4,
+                  borderTopRightRadius: 4,
+                  backgroundColor: barColor,
+                  opacity: selected ? 1 : 0.85,
+                }}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: "row", gap: 4 }}>
+        {layout.bars.map((bar) => (
+          <Text
+            key={`bin-lbl-${bar.index}`}
+            numberOfLines={1}
+            style={{
+              ...(shouldScroll ? { width: minBinWidth } : { flex: 1 }),
+              textAlign: "center",
+              color: theme.colors.foregroundMuted,
+              fontSize: fontXs,
+            }}
+          >
+            {bar.label}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ gap: 6 }}>
+      {spec.yLabel ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>{spec.yLabel}</Text>
+      ) : null}
+      {shouldScroll ? (
+        <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}>
+          {chartBody}
+        </ScrollView>
+      ) : (
+        chartBody
+      )}
+      {selectedBar ? (
+        <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>
+          Bin {selectedBar.label}: {formatNumber(selectedBar.value, selectedBar.unit ?? spec.unit)} (
+          {selectedBar.sharePercent}% of {hasNegative ? "absolute total" : "total"})
+        </Text>
+      ) : null}
+      {spec.xLabel ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, textAlign: "right" }}>
+          {spec.xLabel}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function HeatmapView({
+  spec,
+  theme,
+  compact,
+  selectedKey,
+  onSelect,
+}: {
+  spec: ChartSpec;
+  theme: PluginCodeBlockRenderInput["theme"];
+  compact: boolean;
+  selectedKey: string | null;
+  onSelect: (key: string | null) => void;
+}) {
+  const layout = useMemo(() => computeHeatmapLayout(spec), [spec]);
+  const fontSm = theme.fontSize?.sm ?? 12;
+  const fontXs = clampFontSize(fontSm - 1);
+  const labelWidth = compact ? 64 : 84;
+  const cellWidth = compact ? 52 : 68;
+
+  let selectedCell: { rowLabel: string; colLabel: string; value: number } | undefined;
+  if (selectedKey) {
+    for (const row of layout.cells) {
+      for (const cell of row) {
+        if (`${cell.rowIndex}::${cell.colIndex}` === selectedKey) {
+          selectedCell = { rowLabel: cell.rowLabel, colLabel: cell.colLabel, value: cell.value };
+        }
+      }
+    }
+  }
+
+  return (
+    <View style={{ gap: 6 }}>
+      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}>
+        <View style={{ gap: 3 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <View style={{ width: labelWidth }} />
+            {layout.cols.map((col, cIdx) => (
+              <Text
+                key={`hcol-${cIdx}-${col}`}
+                numberOfLines={1}
+                style={{
+                  width: cellWidth,
+                  textAlign: "center",
+                  color: theme.colors.foregroundMuted,
+                  fontSize: fontXs,
+                  fontWeight: "600",
+                }}
+              >
+                {col}
+              </Text>
+            ))}
+          </View>
+          {layout.cells.map((row, rIdx) => (
+            <View key={`hrow-${rIdx}`} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  width: labelWidth,
+                  paddingRight: 6,
+                  textAlign: "right",
+                  color: theme.colors.foregroundMuted,
+                  fontSize: fontXs,
+                  fontWeight: "600",
+                }}
+              >
+                {layout.rows[rIdx] ?? ""}
+              </Text>
+              {row.map((cell) => {
+                const key = `${cell.rowIndex}::${cell.colIndex}`;
+                const selected = selectedKey === key;
+                const isDanger = layout.isDiverging && cell.isNegative;
+                const baseColor = isDanger ? theme.colors.statusDanger : theme.colors.accent;
+                // Cap danger overlay opacity because PluginTheme has no dangerForeground token.
+                const maxOpacity = isDanger ? 0.42 : 0.85;
+                const bgOpacity = Math.max(0.08, Math.min(maxOpacity, cell.intensity * maxOpacity));
+                const textColor =
+                  !isDanger && cell.intensity >= 0.55
+                    ? theme.colors.accentForeground
+                    : theme.colors.foreground;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${cell.rowLabel}, ${cell.colLabel}: ${cell.value}`}
+                    onPress={() => onSelect(selected ? null : key)}
+                    style={{
+                      width: cellWidth,
+                      height: compact ? 34 : 38,
+                      borderRadius: 5,
+                      justifyContent: "center",
+                      alignItems: "center",
+                      overflow: "hidden",
+                      borderWidth: selected ? 2 : 1,
+                      borderColor: selected ? theme.colors.foreground : theme.colors.border,
+                      backgroundColor: theme.colors.surface1,
+                    }}
+                  >
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: baseColor,
+                        opacity: bgOpacity,
+                      }}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: textColor,
+                        fontSize: fontXs,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {formatNumber(cell.value)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+
+      {selectedCell ? (
+        <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>
+          {selectedCell.rowLabel} × {selectedCell.colLabel}: {formatNumber(selectedCell.value, spec.unit)}
+        </Text>
+      ) : null}
+      <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
+        Range: {formatNumber(layout.min, spec.unit)} to {formatNumber(layout.max, spec.unit)}
+        {layout.isDiverging ? " • Diverging scale (− danger / + accent)" : ""}
       </Text>
     </View>
   );
@@ -418,6 +689,12 @@ function MultiSeriesCoordinateView({
   );
 }
 
+function parseSelectedIndex(selectedKey: string | null): number | null {
+  if (selectedKey === null || !/^\d+$/.test(selectedKey)) return null;
+  const parsed = Number(selectedKey);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 export function ChartBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -479,8 +756,24 @@ export function ChartBlock({ input }: { input: PluginCodeBlockRenderInput }) {
         <BarView
           spec={spec}
           theme={input.theme}
-          selectedIndex={selectedKey !== null ? Number(selectedKey) : null}
+          selectedIndex={parseSelectedIndex(selectedKey)}
           onSelect={(idx) => setSelectedKey(idx === null ? null : String(idx))}
+        />
+      ) : spec.type === "histogram" ? (
+        <HistogramView
+          spec={spec}
+          theme={input.theme}
+          compact={input.layout.compact}
+          selectedIndex={parseSelectedIndex(selectedKey)}
+          onSelect={(idx) => setSelectedKey(idx === null ? null : String(idx))}
+        />
+      ) : spec.type === "heatmap" ? (
+        <HeatmapView
+          spec={spec}
+          theme={input.theme}
+          compact={input.layout.compact}
+          selectedKey={selectedKey}
+          onSelect={setSelectedKey}
         />
       ) : (
         <MultiSeriesCoordinateView

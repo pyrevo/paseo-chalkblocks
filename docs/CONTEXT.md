@@ -134,6 +134,35 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Cycle 4 — Data Science Charts (`histogram`/`heatmap`), Math Formatting, `ExplainBlock` Polish & Fixtures
+
+- **Date**: 2026-12-30
+- **Issue**: [#7](https://github.com/pyrevo/paseo-openghost/issues/7)
+- **Branch**: `feat/cycle-4-ds-charts-math-polish`
+- **Prerequisite completed**: Enabled GitHub Branch Protection on `main` (`strict: true`, required CI check `verify`, required PR, `dismiss_stale_reviews: true`, force-push & deletion disabled).
+
+### Decisions & Rationale
+
+1. **Align `ExplainBlock` inner `FLOW` with `FlowBlock`**  
+   *Why*: Mobile screenshot review showed `ExplainBlock` rendered all flow nodes with neutral borders, unlike `FlowBlock`'s OpenGhost-style highlighted start/end nodes. Reusing `resolveFlowNodeEmphasis` and horizontal `ScrollView` with consistent `›` / `↓` connectors unifies both components.
+2. **Add `histogram` and `heatmap` (`matrix`) to `openghost-chart`**  
+   *Why*: Distributions, residual histograms, confusion matrices, and correlation matrices are daily data-science staples. Keeping them inside `openghost-chart` avoids introducing extra fence tags while validating strict `data` / `series` / `matrix` mutual exclusivity.
+3. **Zero-dependency Unicode math formatter (`math-format.ts`)**  
+   *Why*: Formats common LaTeX commands (`\frac`, `\sum`, `\partial`, Greek letters, `\hat`, `\bar`, subscripts/superscripts) into readable Unicode inside `ExplainBlock` with zero WASM/CDN overhead and full iOS/Android/Web safety.
+4. **Anti-noise prompt guidance & real-provider regression fixture**  
+   *Why*: Added `1-2 visual blocks` restraint for short answers in `OPENGHOST_SYSTEM_PROMPT` and captured the real DeepSeek B-tree JSON output in `tests/fixtures/deepseek-btree-explain.json` to guarantee long-term backward compatibility of `detectOpenGhostJson` and `parseExplainBlock`.
+
+### Adversarial Review Outcomes (Cycle 4)
+
+- Wrapped `HeatmapView` grid inside a horizontal `ScrollView` (`nestedScrollEnabled`) so 5–16 column matrices scroll cleanly on compact/mobile screens without clipping, while keeping the selected-cell detail and range footer visible.
+- Fixed `HeatmapView` text contrast across light and dark themes by using `theme.colors.accentForeground` on high-intensity `accent` cells (`intensity >= 0.55`) and capping `statusDanger` overlay opacity at `0.42` (since `PluginTheme` has no `dangerForeground` token); rendered bare values inside cells and units in the footer/selected line.
+- Fixed `formatMathExpression` regex boundaries (`(?![a-zA-Z])` instead of `\b` so `\sum_{i=1}^{n}` and `\beta_0` convert cleanly), guarded unbraced subscripts against corrupting snake_case identifiers (`y_true`, `cross_entropy`, `max_iter`, etc.), handled balanced outer `$` delimiters + `\$` unescaping, added Greek `\hat`/`\bar` support, and bounded iterative `\sqrt`/`\frac` passes for nested expressions.
+- Added horizontal `ScrollView` (`nestedScrollEnabled`), `hitSlop={8}`, minimum touch target height, `statusDanger` + `"% of absolute total"` handling for negative bins, and `selectedBar.unit ?? spec.unit` formatting in `HistogramView`.
+- Added `nestedScrollEnabled` to horizontal `ScrollView`s in `ExplainBlock` and `FlowBlock`, `accessibilityState={{ selected }}` on interactive chart controls, strict integer `parseSelectedIndex` guard across chart type switches, and finite-value/empty guards in `computeHeatmapLayout`.
+- Synchronized Cycle 4 references in `README.md`, matrix dimension/non-negative histogram guidance in `OPENGHOST_SYSTEM_PROMPT`, and expanded TDD edge-case tests in `tests/unit/plugin-math.test.ts` and `tests/unit/plugin-chart.test.ts`.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

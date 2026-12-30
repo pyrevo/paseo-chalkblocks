@@ -7,10 +7,10 @@ Paseo OpenGhost renders OpenGhost-inspired visual explanations directly inside P
 The plugin registers five fenced code-block renderers inside Markdown messages:
 
 - `openghost-flow` (alias `og-flow`): frameless inline flow diagrams with highlighted start and end nodes for pipelines, architectures, and step sequences.
-- `openghost-chart` (alias `og-chart`): frameless multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, and end-of-line value labels, plus `bar` charts and `metric` KPI cards with magnitude-aware number formatting and optional `deltaTone`.
+- `openghost-chart` (alias `og-chart`): frameless multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, and end-of-line value labels, plus `bar` charts, `histogram` distributions, `heatmap` matrices, and `metric` KPI cards with magnitude-aware number formatting and optional `deltaTone`.
 - `openghost-table` (alias `og-table`): searchable, sortable data tables with nested scrolling, numeric column summaries, and row detail inspection.
 - `openghost-trace` (alias `og-trace`): step-by-step code execution walkthroughs highlighting the active line, changed variables, call stack frames, and output.
-- `openghost-explain` (alias `og-explain`): lightweight study cards containing a summary, intuition callout, formula with symbol legend, conceptual flow, takeaways, and common pitfalls.
+- `openghost-explain` (alias `og-explain`): lightweight study cards containing a summary, intuition callout, Unicode-formatted formula with symbol legend, conceptual flow with highlighted start and end nodes, takeaways, and common pitfalls.
 
 Every block provides a toggle between the visual view and raw JSON source. While an agent is still streaming an unclosed fence, a streaming state is shown; if a message ends with an unclosed fence or invalid JSON, the plugin displays a clear error banner alongside the scrollable raw source.
 

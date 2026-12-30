@@ -18,6 +18,7 @@ const CHART_KEYS = new Set([
   "caption",
   "data",
   "series",
+  "matrix",
 ]);
 const EXPLAIN_KEYS = new Set([
   "title",
@@ -92,7 +93,7 @@ export function detectOpenGhostJson(raw: string): OpenGhostBlockKind | null {
   if (
     hasOnlyKeys(obj, CHART_KEYS) &&
     Object.hasOwn(obj, "type") &&
-    (Object.hasOwn(obj, "data") || Object.hasOwn(obj, "series")) &&
+    (Object.hasOwn(obj, "data") || Object.hasOwn(obj, "series") || Object.hasOwn(obj, "matrix")) &&
     parseChartBlock(raw).ok
   ) {
     return "chart";

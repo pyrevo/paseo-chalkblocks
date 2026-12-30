@@ -1,0 +1,20 @@
+{
+  "title": "Anatomia di un B-tree PostgreSQL",
+  "summary": "Albero bilanciato di pagine da 8 KB: le chiavi vivono solo nelle foglie, che puntano alle tuple dell'heap tramite ctid; i livelli superiori contengono solo separatori.",
+  "flow": [
+    { "label": "Root page", "detail": "1 pagina, contiene separatori e puntatori ai figli" },
+    { "label": "Internal pages", "detail": "n chiavi, n+1 figli; confronto per discesa" },
+    { "label": "Leaf pages", "detail": "tuple ordinate (chiave, ctid) + right-link per concorrenza" },
+    { "label": "Heap", "detail": "tuple della tabella, in ordine sparso rispetto alla chiave" }
+  ],
+  "takeaways": [
+    "Con 3–4 livelli, un lookup costa 3–4 page read più 1 heap fetch",
+    "fillfactor 90 = ~10% di spazio libero per evitare split immediati",
+    "La deduplicazione riduce lo spazio, non il costo di scrittura",
+    "L'indice non è clustered: l'heap non è ordinato come la chiave"
+  ],
+  "pitfalls": [
+    "Chiavi casuali (es. UUIDv4) causano split sparsi e dirty page ovunque",
+    "Chiavi monotone ad alta concorrenza concentrano gli insert sulla foglia più a destra"
+  ]
+}

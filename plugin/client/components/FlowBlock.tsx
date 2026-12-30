@@ -173,6 +173,7 @@ export function FlowBlock({ input }: { input: PluginCodeBlockRenderInput }) {
         ) : (
           <ScrollView
             horizontal
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{
               flexDirection: "row",

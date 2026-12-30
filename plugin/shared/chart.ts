@@ -31,22 +31,78 @@ export const ChartSeriesSchema = z.object({
   data: z.array(SeriesPointSchema).min(1).max(100),
 });
 
+export const HeatmapMatrixSchema = z
+  .object({
+    rows: z.array(z.string().trim().min(1).max(40)).min(1).max(16),
+    cols: z.array(z.string().trim().min(1).max(40)).min(1).max(16),
+    values: z.array(z.array(FiniteNumberSchema).min(1).max(16)).min(1).max(16),
+  })
+  .superRefine((matrix, ctx) => {
+    if (matrix.values.length !== matrix.rows.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["values"],
+        message: `Matrix row count (${matrix.values.length}) must match rows length (${matrix.rows.length}).`,
+      });
+      return;
+    }
+    for (const [rIdx, row] of matrix.values.entries()) {
+      if (row.length !== matrix.cols.length) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["values", rIdx],
+          message: `Matrix row ${rIdx} length (${row.length}) must match cols length (${matrix.cols.length}).`,
+        });
+      }
+    }
+  });
+
 export const ChartSpecSchema = z
   .object({
     title: z.string().min(1).max(160),
     subtitle: z.string().max(240).optional(),
-    type: z.enum(["bar", "line", "scatter", "metric"]),
+    type: z.enum(["bar", "line", "scatter", "metric", "histogram", "heatmap"]),
     xLabel: z.string().max(80).optional(),
     yLabel: z.string().max(80).optional(),
     unit: z.string().max(24).optional(),
     caption: z.string().max(400).optional(),
     data: z.array(ChartDatumSchema).min(1).max(100).optional(),
     series: z.array(ChartSeriesSchema).min(1).max(6).optional(),
+    matrix: HeatmapMatrixSchema.optional(),
   })
   .superRefine((spec, ctx) => {
     const hasData = Array.isArray(spec.data) && spec.data.length > 0;
     const hasSeries = Array.isArray(spec.series) && spec.series.length > 0;
-    if ((spec.type === "bar" || spec.type === "metric") && !hasData) {
+    const hasMatrix = spec.matrix !== undefined;
+
+    if (spec.type === "heatmap") {
+      if (!hasMatrix) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["matrix"],
+          message: 'Chart type "heatmap" requires a "matrix" object.',
+        });
+      }
+      if (hasData || hasSeries) {
+        ctx.addIssue({
+          code: "custom",
+          path: [hasData ? "data" : "series"],
+          message: 'Chart type "heatmap" only accepts "matrix" (not "data" or "series").',
+        });
+      }
+      return;
+    }
+
+    if (hasMatrix) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["matrix"],
+        message: `Chart type "${spec.type}" does not support "matrix".`,
+      });
+      return;
+    }
+
+    if ((spec.type === "bar" || spec.type === "metric" || spec.type === "histogram") && !hasData) {
       ctx.addIssue({
         code: "custom",
         path: ["data"],
@@ -54,7 +110,7 @@ export const ChartSpecSchema = z
       });
       return;
     }
-    if ((spec.type === "bar" || spec.type === "metric") && hasSeries) {
+    if ((spec.type === "bar" || spec.type === "metric" || spec.type === "histogram") && hasSeries) {
       ctx.addIssue({
         code: "custom",
         path: ["series"],
@@ -98,4 +154,5 @@ export type SeriesColor = z.infer<typeof SeriesColorSchema>;
 export type ChartDatum = z.infer<typeof ChartDatumSchema>;
 export type SeriesPoint = z.infer<typeof SeriesPointSchema>;
 export type ChartSeries = z.infer<typeof ChartSeriesSchema>;
+export type HeatmapMatrix = z.infer<typeof HeatmapMatrixSchema>;
 export type ChartSpec = z.infer<typeof ChartSpecSchema>;

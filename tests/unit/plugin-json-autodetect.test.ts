@@ -1,25 +1,39 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { parseExplainBlock } from "../../plugin/client/lib/explain-model.ts";
 import { detectOpenGhostJson } from "../../plugin/client/lib/json-autodetect.ts";
 
+const BTREE_FIXTURE = readFileSync(
+  resolve(import.meta.dirname, "../fixtures/deepseek-btree-explain.json"),
+  "utf8",
+);
+
 describe("detectOpenGhostJson", () => {
-  it("detects Morpheus's B-tree explain JSON emitted inside a generic json fence", () => {
-    const btreeJson = JSON.stringify({
-      title: "Anatomia di un B-tree PostgreSQL",
-      summary: "Albero bilanciato di pagine da 8 KB.",
-      flow: [
-        { label: "Root page", detail: "1 pagina" },
-        { label: "Internal pages", detail: "separatori" },
-        { label: "Leaf pages", detail: "tuple ordinate" },
-        { label: "Heap", detail: "tuple della tabella" },
-      ],
-      takeaways: ["Con 3-4 livelli, un lookup costa 3-4 page read."],
-      pitfalls: ["Chiavi casuali causano split sparsi."],
-    });
-    assert.equal(detectOpenGhostJson(btreeJson), "explain");
+  it("detects the real DeepSeek B-tree explain fixture emitted inside a generic json fence", () => {
+    assert.equal(detectOpenGhostJson(BTREE_FIXTURE), "explain");
+    assert.equal(parseExplainBlock(BTREE_FIXTURE).ok, true);
   });
 
-  it("detects valid chart (single & multi-series), table, trace, and flow specs", () => {
+  it("detects valid chart (single, multi-series, histogram, heatmap), table, trace, and flow specs", () => {
+    assert.equal(
+      detectOpenGhostJson(
+        JSON.stringify({
+          title: "Confusion matrix",
+          type: "heatmap",
+          matrix: {
+            rows: ["Actual 0", "Actual 1"],
+            cols: ["Pred 0", "Pred 1"],
+            values: [
+              [42, 3],
+              [5, 38],
+            ],
+          },
+        }),
+      ),
+      "chart",
+    );
     assert.equal(
       detectOpenGhostJson(
         JSON.stringify({
