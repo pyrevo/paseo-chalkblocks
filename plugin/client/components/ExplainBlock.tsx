@@ -1,7 +1,9 @@
 import type { PluginCodeBlockRenderInput } from "@getpaseo/plugin/client";
 import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { parseExplainBlock } from "../lib/explain-model.ts";
+import { resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
+import { formatMathExpression } from "../lib/math-format.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
@@ -46,6 +48,87 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontBase = theme.fontSize?.base ?? 14;
   const fontCodeXs = clampFontSize((theme.fontSize?.code ?? 12) - 1);
   const flow = spec.flow;
+  const verticalFlow = layout.compact;
+
+  const flowNodes = flow?.map((node, idx) => {
+    const emphasis = resolveFlowNodeEmphasis(node, idx, flow.length);
+    const highlighted = emphasis !== "neutral";
+    return (
+      <View
+        key={`flow-${idx}`}
+        style={{
+          flexDirection: verticalFlow ? "column" : "row",
+          alignItems: verticalFlow ? "stretch" : "center",
+        }}
+      >
+        <View
+          style={{
+            minWidth: verticalFlow ? undefined : 92,
+            maxWidth: verticalFlow ? "100%" : 180,
+            flexShrink: 1,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 8,
+            backgroundColor: highlighted ? theme.colors.surface2 : theme.colors.surface1,
+            borderWidth: 1,
+            borderColor: highlighted ? theme.colors.accent : theme.colors.border,
+            alignItems: verticalFlow ? "flex-start" : "center",
+          }}
+        >
+          <Text
+            style={{
+              color: theme.colors.foreground,
+              fontSize: fontSm,
+              fontWeight: "600",
+              textAlign: verticalFlow ? "left" : "center",
+            }}
+          >
+            {node.label}
+          </Text>
+          {node.detail ? (
+            <Text
+              style={{
+                color: theme.colors.foregroundMuted,
+                fontSize: fontCodeXs,
+                marginTop: 2,
+                textAlign: verticalFlow ? "left" : "center",
+              }}
+            >
+              {node.detail}
+            </Text>
+          ) : null}
+        </View>
+        {idx < flow.length - 1 ? (
+          verticalFlow ? (
+            <View style={{ alignItems: "center", paddingVertical: 2 }}>
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm }}>↓</Text>
+            </View>
+          ) : (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                width: 24,
+                justifyContent: "center",
+              }}
+            >
+              <View style={{ height: 1, flex: 1, backgroundColor: theme.colors.border }} />
+              <Text
+                style={{
+                  color: theme.colors.foregroundMuted,
+                  fontSize: fontXs,
+                  lineHeight: fontXs,
+                  marginLeft: -2,
+                }}
+              >
+                ›
+              </Text>
+            </View>
+          )
+        ) : null}
+      </View>
+    );
+  });
 
   return (
     <BlockFrame
@@ -105,14 +188,14 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                 fontWeight: "600",
               }}
             >
-              {spec.formula.expression}
+              {formatMathExpression(spec.formula.expression)}
             </Text>
             {spec.formula.legend && spec.formula.legend.length > 0 ? (
               <View style={{ gap: 2, marginTop: 2 }}>
                 {spec.formula.legend.map((entry, idx) => (
                   <Text key={`legend-${idx}`} style={{ color: theme.colors.foreground, fontSize: fontSm }}>
                     <Text style={{ color: theme.colors.accent, fontFamily: MONO_FONT, fontWeight: "600" }}>
-                      {entry.symbol}
+                      {formatMathExpression(entry.symbol)}
                     </Text>
                     <Text style={{ color: theme.colors.foregroundMuted }}> — {entry.meaning}</Text>
                   </Text>
@@ -122,62 +205,29 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
           </View>
         ) : null}
 
-        {flow && flow.length > 0 ? (
+        {flowNodes && flowNodes.length > 0 ? (
           <View style={{ gap: 6 }}>
             <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, fontWeight: "600" }}>
               FLOW
             </Text>
-            <View
-              style={{
-                flexDirection: layout.compact ? "column" : "row",
-                flexWrap: "wrap",
-                alignItems: layout.compact ? "stretch" : "center",
-                gap: 6,
-              }}
-            >
-              {flow.map((node, idx) => (
-                <View
-                  key={`flow-${idx}`}
-                  style={{
-                    flexDirection: layout.compact ? "column" : "row",
-                    alignItems: layout.compact ? "stretch" : "center",
-                    gap: 6,
-                  }}
-                >
-                  <View
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 7,
-                      borderRadius: 6,
-                      backgroundColor: theme.colors.surface0,
-                      borderWidth: 1,
-                      borderColor: theme.colors.border,
-                    }}
-                  >
-                    <Text style={{ color: theme.colors.foreground, fontSize: fontSm, fontWeight: "600" }}>
-                      {node.label}
-                    </Text>
-                    {node.detail ? (
-                      <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontCodeXs, marginTop: 1 }}>
-                        {node.detail}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {idx < flow.length - 1 ? (
-                    <Text
-                      style={{
-                        color: theme.colors.accent,
-                        fontSize: fontBase,
-                        fontWeight: "700",
-                        textAlign: "center",
-                      }}
-                    >
-                      {layout.compact ? "↓" : "→"}
-                    </Text>
-                  ) : null}
-                </View>
-              ))}
-            </View>
+            {verticalFlow ? (
+              <View style={{ flexDirection: "column", alignItems: "stretch" }}>{flowNodes}</View>
+            ) : (
+              <ScrollView
+                horizontal
+                nestedScrollEnabled
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minWidth: "100%",
+                  paddingVertical: 2,
+                }}
+              >
+                {flowNodes}
+              </ScrollView>
+            )}
           </View>
         ) : null}
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   computeBarLayout,
+  computeHeatmapLayout,
   computeMultiSeriesPlot,
   computeNiceTicks,
   computeScatterPoints,
@@ -416,5 +417,227 @@ describe("multi-series charts and nice axis ticks", () => {
     assert.equal(plot.series[1]?.endLabel, "3");
     assert.equal(plot.series[0]?.segments.length, 1);
     assert.ok((plot.series[0]?.endPoint?.py ?? 999) < (plot.series[1]?.endPoint?.py ?? 0));
+  });
+});
+
+describe("histogram and heatmap charts", () => {
+  it("parses valid histogram and heatmap specs and rejects mismatched matrix dimensions", () => {
+    const hist = parseChartBlock(
+      JSON.stringify({
+        title: "Residual distribution",
+        type: "histogram",
+        xLabel: "Residual bin",
+        yLabel: "Count",
+        data: [
+          { label: "-0.2..-0.1", value: 4 },
+          { label: "-0.1..0.0", value: 18 },
+          { label: "0.0..0.1", value: 21 },
+          { label: "0.1..0.2", value: 6 },
+        ],
+      }),
+    );
+    assert.equal(hist.ok, true);
+
+    const heatmap = parseChartBlock(
+      JSON.stringify({
+        title: "Confusion matrix",
+        type: "heatmap",
+        matrix: {
+          rows: ["Actual 0", "Actual 1"],
+          cols: ["Pred 0", "Pred 1"],
+          values: [
+            [42, 3],
+            [5, 38],
+          ],
+        },
+      }),
+    );
+    assert.equal(heatmap.ok, true);
+
+    const badMatrixCols = parseChartBlock(
+      JSON.stringify({
+        title: "Bad cols",
+        type: "heatmap",
+        matrix: {
+          rows: ["R1", "R2"],
+          cols: ["C1", "C2"],
+          values: [[1], [2]],
+        },
+      }),
+    );
+    assert.equal(badMatrixCols.ok, false);
+
+    const heatmapWithoutMatrix = parseChartBlock(
+      JSON.stringify({
+        title: "Missing matrix",
+        type: "heatmap",
+        data: [{ label: "A", value: 1 }],
+      }),
+    );
+    assert.equal(heatmapWithoutMatrix.ok, false);
+
+    const barWithMatrix = parseChartBlock(
+      JSON.stringify({
+        title: "Bar with matrix",
+        type: "bar",
+        matrix: { rows: ["R1"], cols: ["C1"], values: [[1]] },
+      }),
+    );
+    assert.equal(barWithMatrix.ok, false);
+
+    const mismatchedRows = parseChartBlock(
+      JSON.stringify({
+        title: "Bad rows",
+        type: "heatmap",
+        matrix: { rows: ["R1", "R2"], cols: ["C1"], values: [[1]] },
+      }),
+    );
+    assert.equal(mismatchedRows.ok, false);
+
+    const emptyMatrix = parseChartBlock(
+      JSON.stringify({
+        title: "Empty matrix",
+        type: "heatmap",
+        matrix: { rows: [], cols: [], values: [] },
+      }),
+    );
+    assert.equal(emptyMatrix.ok, false);
+
+    const tooWideMatrix = parseChartBlock(
+      JSON.stringify({
+        title: "Too wide",
+        type: "heatmap",
+        matrix: {
+          rows: ["R1"],
+          cols: Array.from({ length: 17 }, (_, i) => `C${i}`),
+          values: [Array.from({ length: 17 }, () => 1)],
+        },
+      }),
+    );
+    assert.equal(tooWideMatrix.ok, false);
+
+    const nonFiniteMatrix = parseChartBlock(
+      '{"title":"Inf matrix","type":"heatmap","matrix":{"rows":["R1"],"cols":["C1"],"values":[[1e309]]}}',
+    );
+    assert.equal(nonFiniteMatrix.ok, false);
+
+    const histWithSeries = parseChartBlock(
+      JSON.stringify({
+        title: "Bad hist series",
+        type: "histogram",
+        series: [{ name: "S1", data: [{ value: 1 }] }],
+      }),
+    );
+    assert.equal(histWithSeries.ok, false);
+
+    const histWithMatrix = parseChartBlock(
+      JSON.stringify({
+        title: "Bad hist matrix",
+        type: "histogram",
+        matrix: { rows: ["R1"], cols: ["C1"], values: [[1]] },
+      }),
+    );
+    assert.equal(histWithMatrix.ok, false);
+
+    const histMissingData = parseChartBlock(
+      JSON.stringify({ title: "Hist no data", type: "histogram" }),
+    );
+    assert.equal(histMissingData.ok, false);
+  });
+
+  it("computes sequential, all-negative, diverging, and empty heatmap layouts safely without NaN", () => {
+    const corrParsed = parseChartBlock(
+      JSON.stringify({
+        title: "Feature correlations",
+        type: "heatmap",
+        matrix: {
+          rows: ["A", "B"],
+          cols: ["A", "B"],
+          values: [
+            [1, -0.8],
+            [-0.8, 1],
+          ],
+        },
+      }),
+    );
+    assert.equal(corrParsed.ok, true);
+    if (!corrParsed.ok) return;
+
+    const corr = computeHeatmapLayout(corrParsed.value);
+    assert.equal(corr.isDiverging, true);
+    assert.equal(corr.min, -0.8);
+    assert.equal(corr.max, 1);
+    assert.equal(corr.cells[0]?.[0]?.intensity, 1);
+    assert.equal(corr.cells[0]?.[0]?.isNegative, false);
+    assert.equal(corr.cells[0]?.[1]?.intensity, 0.8);
+    assert.equal(corr.cells[0]?.[1]?.isNegative, true);
+
+    const allNegParsed = parseChartBlock(
+      JSON.stringify({
+        title: "Log-likelihoods",
+        type: "heatmap",
+        matrix: {
+          rows: ["M1", "M2"],
+          cols: ["Fold1", "Fold2"],
+          values: [
+            [-10, -5],
+            [-2, -1],
+          ],
+        },
+      }),
+    );
+    assert.equal(allNegParsed.ok, true);
+    if (!allNegParsed.ok) return;
+
+    const allNeg = computeHeatmapLayout(allNegParsed.value);
+    assert.equal(allNeg.isDiverging, false);
+    assert.equal(allNeg.cells[0]?.[0]?.intensity, 0);
+    assert.equal(allNeg.cells[1]?.[1]?.intensity, 1);
+    assert.equal(allNeg.cells[0]?.[0]?.isNegative, true);
+
+    const flatParsed = parseChartBlock(
+      JSON.stringify({
+        title: "All zeros",
+        type: "heatmap",
+        matrix: {
+          rows: ["R1"],
+          cols: ["C1", "C2"],
+          values: [[0, 0]],
+        },
+      }),
+    );
+    assert.equal(flatParsed.ok, true);
+    if (!flatParsed.ok) return;
+
+    const flat = computeHeatmapLayout(flatParsed.value);
+    assert.equal(flat.isDiverging, false);
+    assert.equal(flat.cells[0]?.[0]?.intensity, 0);
+    assert.equal(Number.isNaN(flat.cells[0]?.[0]?.intensity), false);
+
+    // Direct call bypassing Zod with empty/non-finite values must stay safe
+    const directEmpty = computeHeatmapLayout({
+      title: "Direct empty",
+      type: "heatmap",
+      matrix: { rows: ["R1"], cols: ["C1"], values: [] },
+    });
+    assert.equal(Number.isFinite(directEmpty.min), true);
+    assert.equal(Number.isFinite(directEmpty.max), true);
+
+    const directNonFinite = computeHeatmapLayout({
+      title: "Direct NaN",
+      type: "heatmap",
+      matrix: { rows: ["R1"], cols: ["C1"], values: [[Number.NaN]] },
+    });
+    assert.equal(Number.isFinite(directNonFinite.min), true);
+    assert.equal(Number.isFinite(directNonFinite.max), true);
+    assert.deepEqual(directNonFinite.cells, []);
+
+    const directMixed = computeHeatmapLayout({
+      title: "Direct mixed",
+      type: "heatmap",
+      matrix: { rows: ["R1"], cols: ["C1", "C2"], values: [[Number.NaN, 2]] },
+    });
+    assert.equal(directMixed.cells[0]?.[0]?.value, 0);
+    assert.equal(Number.isFinite(directMixed.cells[0]?.[0]?.intensity ?? Number.NaN), true);
   });
 });

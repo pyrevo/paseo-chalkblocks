@@ -81,6 +81,10 @@ describe("handleAgentOpenBefore", () => {
       "openghost-explain",
       "series",
       "deltaTone",
+      "histogram",
+      "heatmap",
+      "matrix",
+      "1-2 visual blocks",
       "Prefer",
       "NEVER use ```json",
     ]) {

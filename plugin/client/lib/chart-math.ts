@@ -518,3 +518,82 @@ export function computeMultiSeriesPlot(
     series,
   };
 }
+
+export interface HeatmapCell {
+  rowIndex: number;
+  colIndex: number;
+  rowLabel: string;
+  colLabel: string;
+  value: number;
+  intensity: number;
+  isNegative: boolean;
+}
+
+export interface HeatmapLayout {
+  rows: string[];
+  cols: string[];
+  min: number;
+  max: number;
+  isDiverging: boolean;
+  cells: HeatmapCell[][];
+}
+
+export function computeHeatmapLayout(spec: ChartSpec): HeatmapLayout {
+  const matrix = spec.matrix;
+  if (!matrix || matrix.rows.length === 0 || matrix.cols.length === 0) {
+    return { rows: [], cols: [], min: 0, max: 0, isDiverging: false, cells: [] };
+  }
+
+  const allValues: number[] = [];
+  for (const row of matrix.values) {
+    for (const v of row) {
+      if (Number.isFinite(v)) {
+        allValues.push(v);
+      }
+    }
+  }
+
+  if (allValues.length === 0) {
+    return { rows: matrix.rows, cols: matrix.cols, min: 0, max: 0, isDiverging: false, cells: [] };
+  }
+
+  const min = Math.min(...allValues);
+  const max = Math.max(...allValues);
+  const isDiverging = min < 0 && max > 0;
+  const absMax = Math.max(...allValues.map((v) => Math.abs(v)), 0);
+  const span = max - min;
+
+  const cells: HeatmapCell[][] = matrix.rows.map((rowLabel, rIdx) => {
+    const rawRow = matrix.values[rIdx] ?? [];
+    return matrix.cols.map((colLabel, cIdx) => {
+      const rawValue = rawRow[cIdx] ?? 0;
+      const value = Number.isFinite(rawValue) ? rawValue : 0;
+      let intensity = 0;
+      if (isDiverging) {
+        intensity = absMax === 0 ? 0 : Math.min(1, Math.abs(value) / absMax);
+      } else if (span > 0 && Number.isFinite(span)) {
+        intensity = Math.min(1, Math.max(0, (value - min) / span));
+      } else {
+        intensity = absMax === 0 ? 0 : 0.6;
+      }
+      return {
+        rowIndex: rIdx,
+        colIndex: cIdx,
+        rowLabel,
+        colLabel,
+        value,
+        intensity,
+        isNegative: value < 0,
+      };
+    });
+  });
+
+  return {
+    rows: matrix.rows,
+    cols: matrix.cols,
+    min,
+    max,
+    isDiverging,
+    cells,
+  };
+}
