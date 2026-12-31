@@ -410,6 +410,33 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #31 — Two-Layer Scientific Color Architecture (`v0.3.1`)
+
+- **Date**: 2027-01-01
+- **Issue**: [#31](https://github.com/pyrevo/paseo-chalkblocks/issues/31)
+- **Branch**: `feat/v0.3.1-two-layer-scientific-palette`
+
+### Decisions & Rationale
+
+1. **Separate host UI chrome from scientific data encoding**  
+   *Why*: Replacing monochrome `theme.colors.accent` globally with blue (`PR #28`) fixed flat-white plots on macOS, but caused electric-blue bleed across UI chrome (sliders, active presets, `INTUITION` borders, trace highlights) while leaving two structural data-viz flaws: asymmetric `0.42` vs `0.85` heatmap opacity crushing negative correlations (`-0.71` vs `-0.62`), and potential color collisions on chromatic host skins (e.g. Android green `accent === statusSuccess`, or red skins turning diverging heatmaps red on both ends).
+2. **Layer 1 (`resolveChromeAccent`, `resolveThresholdColor`) follows host tokens verbatim**  
+   *Why*: Keeps every control, border, highlight, and verdict pill native to Paseo's skin (minimal white on macOS dark, green on Android, custom tokens on user themes).
+3. **Layer 2 (`resolveSeriesColor`, `resolveHeatmapCellStyle`, `sampleHeatmapLegend`) uses appearance-aware scientific palettes**  
+   *Why*: Okabe-Ito-inspired categorical colors keep `line`, `scatter`, `bar`, `histogram`, and `interactive` data readable and colorblind-safe on every skin (WCAG AA ≥ 4.5:1 text contrast on `surface0` and ≥ 3.0:1 non-text contrast on elevated surfaces). Heatmaps switch to symmetric 5-stop Coolwarm (dark) / RdBu (light) diverging ramps and monotonic Viridis (dark) / YlGnBu (light) sequential ramps with a pure React Native visual colorbar legend and guaranteed ≥ 4.5:1 text contrast on every cell (`#FFFFFF` vs `#000000`).
+4. **Ship as patch release `v0.3.1` before finalizing `getpaseo/plugins#8436`**  
+   *Why*: Cleanly preserves `v0.3.0` while letting reviewers and users adopt the improved palette immediately with zero new dependencies or permission changes.
+
+### Adversarial Review Outcomes (Issue #31)
+
+- Switched the dark heatmap text candidate in `resolveHeatmapCellStyle` from `#05070B` to `#000000`, fixing 6 light-ramp crossover points that dipped to `4.494`–`4.497:1` on a 1001-step sweep (now mathematically ≥ `4.58:1` across all sRGB colors).
+- Handled constant heatmap matrices (`min === max`) in `HeatmapView` with a single solid swatch matching the cell color and a single label instead of a misleading gradient bar with duplicate endpoints.
+- Fixed light diverging `scaleLabel` in `HeatmapView` to display `RdBu` on light themes and `Coolwarm` on dark themes.
+- Hardened colorbar labels (`gap: 8`, `flexShrink: 1`, `numberOfLines={1}`, `formatNumber(0, spec.unit)` midpoint) and decorative accessibility attributes (`accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`).
+- Scoped categorical contrast claims to `surface0` text (`>= 4.5:1`) and elevated-surface non-text marks (`>= 3.0:1`), expanded `tests/unit/plugin-theme-colors.test.ts` to 1001-step sweeps + elevated surfaces + `-Infinity`/fractional `steps`, and renamed leftover `visualAccent` in `TraceBlock.tsx` to `chromeAccent`.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

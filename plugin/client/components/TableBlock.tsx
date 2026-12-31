@@ -11,7 +11,7 @@ import {
   sortRows,
   type SortDirection,
 } from "../lib/table-engine.ts";
-import { resolveVisualAccent } from "../lib/theme-colors.ts";
+import { resolveChromeAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
@@ -86,7 +86,7 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const colWidth = layout.compact ? 110 : 140;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveChromeAccent(theme).accent;
   const selectedRow =
     selectedRowId !== null ? spec.rows[selectedRowId] : undefined;
 

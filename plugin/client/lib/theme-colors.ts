@@ -7,6 +7,13 @@ export interface VisualAccentPair {
   accentForeground: string;
 }
 
+export interface HeatmapCellStyle {
+  backgroundColor: string;
+  textColor: string;
+}
+
+type RgbStop = readonly [number, number, number];
+
 interface ParsedColor {
   r: number;
   g: number;
@@ -14,15 +21,53 @@ interface ParsedColor {
   a: number;
 }
 
-const DARK_FALLBACK_ACCENT: VisualAccentPair = {
-  accent: "#4A9EF5",
-  accentForeground: "#0B1120",
+// Layer 2: appearance-aware Okabe-Ito-inspired categorical data palettes (host-accent-independent).
+const DARK_DATA_PALETTE: Readonly<Record<Exclude<SeriesColor, "muted">, string>> = {
+  accent: "#56A8E8",
+  warning: "#E69F00",
+  success: "#2FB380",
+  danger: "#E0635A",
 };
 
-const LIGHT_FALLBACK_ACCENT: VisualAccentPair = {
-  accent: "#2563EB",
-  accentForeground: "#FFFFFF",
+const LIGHT_DATA_PALETTE: Readonly<Record<Exclude<SeriesColor, "muted">, string>> = {
+  accent: "#0072B2",
+  warning: "#B05F00",
+  success: "#008764",
+  danger: "#C94A38",
 };
+
+// Layer 2: symmetric 5-stop diverging & monotonic sequential RGB ramps for heatmaps.
+const DARK_DIVERGING_RAMP: readonly RgbStop[] = [
+  [232, 104, 98],
+  [143, 59, 67],
+  [44, 48, 58],
+  [43, 94, 142],
+  [74, 152, 224],
+];
+
+const LIGHT_DIVERGING_RAMP: readonly RgbStop[] = [
+  [184, 50, 63],
+  [229, 138, 134],
+  [241, 243, 245],
+  [130, 182, 226],
+  [33, 102, 172],
+];
+
+const DARK_SEQUENTIAL_RAMP: readonly RgbStop[] = [
+  [40, 33, 71],
+  [53, 82, 126],
+  [37, 130, 142],
+  [77, 179, 104],
+  [217, 210, 56],
+];
+
+const LIGHT_SEQUENTIAL_RAMP: readonly RgbStop[] = [
+  [237, 246, 229],
+  [159, 214, 184],
+  [65, 158, 194],
+  [37, 91, 148],
+  [25, 39, 87],
+];
 
 const NAMED_COLORS: Readonly<Record<string, ParsedColor>> = {
   white: { r: 255, g: 255, b: 255, a: 1 },
@@ -211,21 +256,6 @@ function parseOklch(raw: string): { l: number; c: number; h: number; a: number }
   return { l, c, h, a };
 }
 
-export function isMonochromeColor(color: string): boolean {
-  const oklch = parseOklch(color);
-  if (oklch) {
-    if (oklch.a <= 0) return false;
-    return oklch.c <= 0.02 || oklch.l <= 0.005 || oklch.l >= 0.995;
-  }
-
-  const parsed = parseColor(color);
-  if (!parsed || parsed.a <= 0) return false;
-  const max = Math.max(parsed.r, parsed.g, parsed.b);
-  const min = Math.min(parsed.r, parsed.g, parsed.b);
-  // Low channel spread covers pure white/black/gray plus slightly tinted neutrals (e.g. #e4e4e7, #f4f4f5).
-  return max - min <= 14;
-}
-
 function linearizeChannel(channel255: number): number {
   const s = channel255 / 255;
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -257,38 +287,35 @@ function isLightSurface(color: string): boolean {
   return relativeLuminance(parsed) > 0.45;
 }
 
-export function resolveVisualAccent(theme: PluginTheme): VisualAccentPair {
-  if (!isMonochromeColor(theme.colors.accent)) {
-    return {
-      accent: theme.colors.accent,
-      accentForeground: theme.colors.accentForeground,
-    };
-  }
-  const isLight =
+export function isLightTheme(theme: PluginTheme): boolean {
+  return (
     theme.appearance === "light" ||
-    (theme.appearance === undefined && isLightSurface(theme.colors.surface0));
-  return isLight ? LIGHT_FALLBACK_ACCENT : DARK_FALLBACK_ACCENT;
+    (theme.appearance === undefined && isLightSurface(theme.colors.surface0))
+  );
 }
 
+// Layer 1: Native host UI chrome follows theme.colors.accent verbatim.
+export function resolveChromeAccent(theme: PluginTheme): VisualAccentPair {
+  return {
+    accent: theme.colors.accent,
+    accentForeground: theme.colors.accentForeground,
+  };
+}
+
+// Layer 2: Host-accent-independent scientific categorical palette (Okabe-Ito-inspired).
 export function resolveSeriesColor(color: SeriesColor, theme: PluginTheme): string {
-  switch (color) {
-    case "accent":
-      return resolveVisualAccent(theme).accent;
-    case "warning":
-      return theme.colors.statusWarning;
-    case "success":
-      return theme.colors.statusSuccess;
-    case "danger":
-      return theme.colors.statusDanger;
-    case "muted":
-      return theme.colors.foregroundMuted;
+  if (color === "muted") {
+    return theme.colors.foregroundMuted;
   }
+  const palette = isLightTheme(theme) ? LIGHT_DATA_PALETTE : DARK_DATA_PALETTE;
+  return palette[color];
 }
 
+// Layer 1: Semantic status tokens for UI badges / verdicts.
 export function resolveThresholdColor(tone: ThresholdTone, theme: PluginTheme): string {
   switch (tone) {
     case "accent":
-      return resolveVisualAccent(theme).accent;
+      return resolveChromeAccent(theme).accent;
     case "success":
       return theme.colors.statusSuccess;
     case "warning":
@@ -298,6 +325,68 @@ export function resolveThresholdColor(tone: ThresholdTone, theme: PluginTheme): 
     case "neutral":
       return theme.colors.foregroundMuted;
   }
+}
+
+function toHexByte(channel: number): string {
+  return Math.min(255, Math.max(0, Math.round(channel)))
+    .toString(16)
+    .padStart(2, "0");
+}
+
+function interpolateRgbRamp(stops: readonly RgbStop[], t: number): string {
+  const clamped = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0;
+  const maxIndex = stops.length - 1;
+  const scaled = clamped * maxIndex;
+  const lowIndex = Math.min(maxIndex, Math.floor(scaled));
+  const highIndex = Math.min(maxIndex, lowIndex + 1);
+  const localT = scaled - lowIndex;
+  const a = stops[lowIndex]!;
+  const b = stops[highIndex]!;
+  const r = a[0] + (b[0] - a[0]) * localT;
+  const g = a[1] + (b[1] - a[1]) * localT;
+  const bl = a[2] + (b[2] - a[2]) * localT;
+  return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(bl)}`;
+}
+
+function selectHeatmapRamp(isDiverging: boolean, theme: PluginTheme): readonly RgbStop[] {
+  const light = isLightTheme(theme);
+  if (isDiverging) {
+    return light ? LIGHT_DIVERGING_RAMP : DARK_DIVERGING_RAMP;
+  }
+  return light ? LIGHT_SEQUENTIAL_RAMP : DARK_SEQUENTIAL_RAMP;
+}
+
+export function resolveHeatmapCellStyle(
+  intensity: number,
+  isNegative: boolean,
+  isDiverging: boolean,
+  theme: PluginTheme,
+): HeatmapCellStyle {
+  const safeIntensity = Number.isNaN(intensity) ? 0 : Math.min(1, Math.max(0, intensity));
+  const t = isDiverging
+    ? ((isNegative ? -safeIntensity : safeIntensity) + 1) / 2
+    : safeIntensity;
+  const ramp = selectHeatmapRamp(isDiverging, theme);
+  const backgroundColor = interpolateRgbRamp(ramp, t);
+  const textColor = pickReadableTextColor(
+    backgroundColor,
+    backgroundColor,
+    1,
+    "#FFFFFF",
+    "#000000",
+    "#FFFFFF",
+  );
+  return { backgroundColor, textColor };
+}
+
+export function sampleHeatmapLegend(
+  isDiverging: boolean,
+  theme: PluginTheme,
+  steps = 9,
+): string[] {
+  const count = Math.max(2, Math.min(32, Math.trunc(Number.isFinite(steps) ? steps : 9)));
+  const ramp = selectHeatmapRamp(isDiverging, theme);
+  return Array.from({ length: count }, (_, i) => interpolateRgbRamp(ramp, i / (count - 1)));
 }
 
 export function pickReadableTextColor(

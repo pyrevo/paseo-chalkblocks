@@ -4,7 +4,7 @@ import { Platform, ScrollView, Text, View } from "react-native";
 import { parseExplainBlock } from "../lib/explain-model.ts";
 import { resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
 import { formatMathExpression, hasCombiningDiacritic } from "../lib/math-format.ts";
-import { resolveVisualAccent } from "../lib/theme-colors.ts";
+import { resolveChromeAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
@@ -55,7 +55,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveChromeAccent(theme).accent;
   const fontCodeXs = clampFontSize((theme.fontSize?.code ?? 12) - 1);
   const flow = spec.flow;
   const verticalFlow = layout.compact;

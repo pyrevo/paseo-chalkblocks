@@ -21,7 +21,7 @@ Every block provides a toggle between the visual view and raw JSON source. While
 
 ## How it works
 
-Client components are built with React Native primitives (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) and host theme tokens (with a high-contrast blue accent fallback on monochrome host themes) so desktop, web, and mobile clients render safely with no DOM APIs. A minimal server hook (`agent.open.before`) appends concise instructions teaching interactive agents when and how to emit the six `chalk-*` block formats when the session supports `appendSystemPrompt`, and logs a diagnostic message when a provider does not support it.
+Client components are built with React Native primitives (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) and native host chrome tokens paired with an appearance-aware, colorblind-safe scientific data palette for charts and heatmaps so desktop, web, and mobile clients render safely with no DOM APIs. A minimal server hook (`agent.open.before`) appends concise instructions teaching interactive agents when and how to emit the six `chalk-*` block formats when the session supports `appendSystemPrompt`, and logs a diagnostic message when a provider does not support it.
 
 ## Setup
 
