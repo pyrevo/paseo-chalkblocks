@@ -217,6 +217,7 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - Hardened `.github/workflows/paseo-compat.yml`: dynamic backtick fence around log tails (so triple backticks from `OPENGHOST_SYSTEM_PROMPT` diffs never break issue markdown), grouped `npm ci`/`install`/`typecheck`/`test` inside `{ ... } 2>&1 | tee /tmp/paseo-compat.log` so `ERESOLVE` failures are captured, paginated `github.paginate` issue deduplication, and `set -o pipefail` + single-line validation on `npm view`.
 - Unified `value` vs `y` precedence in `plugin/client/lib/chart-math.ts`: since `ChartDatumSchema` and `SeriesPointSchema` normalize `value = value ?? y`, coordinate plots now read canonical `pt.value` directly.
 - Expanded edge-case tests in `tests/unit/plugin-chart.test.ts` (`null`/`±1e309` rejections, `{ label, y }` normalization on `bar`/`metric`/`histogram`, `computeMultiSeriesPlot` `value: 0` vs `y: 5` consistency), `tests/unit/plugin-json-autodetect.test.ts` (multi-series `{ x, y }`), and `tests/integration/plugin-contract.test.ts` (`github.paginate`, dynamic fence, version-agnostic `tsc --noEmit` title).
+- Bundled 6 English showcase screenshots (3 dark desktop + 3 light mobile) in `plugin/assets/` with clean kebab-case names, wired them into `plugin/paseo-plugin.json` `media` (hero `desktop-flow-and-line-chart.png` first) and `plugin/package.json` `files` (`"assets/"`), ignored `.DS_Store` in `plugin/.gitignore`, and locked asset existence + tarball inclusion in `tests/integration/plugin-contract.test.ts`.
 
 ---
 

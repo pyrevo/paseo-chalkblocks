@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -258,6 +258,7 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       "paseo-plugin.json",
       "OVERVIEW.md",
       "LICENSE",
+      "assets/",
       "index.client.tsx",
       "index.server.ts",
       "client/",
@@ -295,9 +296,28 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
     }
   });
 
+  it("lists existing whitespace-free English media assets in plugin/paseo-plugin.json", () => {
+    const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
+      media?: string[];
+    };
+    const media = manifest.media ?? [];
+    assert.ok(media.length >= 1, "Expected at least one screenshot in manifest.media");
+    for (const item of media) {
+      assert.equal(item.startsWith("/"), false, `Expected relative media path, got "${item}"`);
+      assert.equal(/\s/.test(item), false, `Expected whitespace-free media path, got "${item}"`);
+      assert.ok(
+        existsSync(resolve(PLUGIN_DIR, item)),
+        `Expected media asset to exist on disk: ${item}`,
+      );
+    }
+  });
+
   it("packs cleanly via npm pack --dry-run from plugin/ without node_modules or tsconfig.json", () => {
     const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
       version: string;
+    };
+    const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
+      media?: string[];
     };
     const cacheDir = mkdtempSync(join(tmpdir(), "paseo-openghost-npm-cache-"));
     let stdout = "";
@@ -333,9 +353,15 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       "client/components/ExplainBlock.tsx",
       "server/prompt-hook.ts",
       "shared/prompt.ts",
+      ...(manifest.media ?? []),
     ]) {
       assert.ok(paths.has(required), `Expected tarball to contain "${required}"`);
     }
+    assert.equal(
+      [...paths].some((p) => p.endsWith(".DS_Store")),
+      false,
+      "Tarball must not include .DS_Store",
+    );
     assert.equal(
       [...paths].some((p) => p.startsWith("node_modules/")),
       false,
