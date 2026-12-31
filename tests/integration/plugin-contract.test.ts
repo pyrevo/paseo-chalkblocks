@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
+  computeInteractivePlot,
   computeInteractiveState,
   getDefaultParamValues,
   parseInteractiveBlock,
@@ -548,13 +549,17 @@ describe("README.md showcase and accuracy contract", () => {
       );
       const defaults = getDefaultParamValues(parsed.value);
       const statesToCheck = [
-        { label: "default", state: computeInteractiveState(parsed.value, defaults) },
-        ...(parsed.value.presets ?? []).map((preset) => ({
-          label: `preset "${preset.label}"`,
-          state: computeInteractiveState(parsed.value, { ...defaults, ...preset.values }),
-        })),
+        { label: "default", values: defaults, state: computeInteractiveState(parsed.value, defaults) },
+        ...(parsed.value.presets ?? []).map((preset) => {
+          const values = { ...defaults, ...preset.values };
+          return {
+            label: `preset "${preset.label}"`,
+            values,
+            state: computeInteractiveState(parsed.value, values),
+          };
+        }),
       ];
-      for (const { label, state } of statesToCheck) {
+      for (const { label, values, state } of statesToCheck) {
         for (const bar of state.bars) {
           assert.ok(
             bar.value !== null && Number.isFinite(bar.value),
@@ -575,6 +580,24 @@ describe("README.md showcase and accuracy contract", () => {
             );
           }
         }
+        if (parsed.value.plot) {
+          const plotLayout = computeInteractivePlot(parsed.value, values, 420, 200);
+          assert.equal(plotLayout.hasFinitePoints, true, `Expected finite plot points for ${label}`);
+          assert.ok(
+            plotLayout.curves.some((c) => c.segments.length >= 1),
+            `Expected rendered plot segments for ${label}`,
+          );
+          if (parsed.value.plot.markerX !== undefined) {
+            assert.ok(plotLayout.marker, `Expected plot marker for ${label}`);
+          }
+        }
+      }
+      if (parsed.value.outputs.some((o) => (o.thresholds?.length ?? 0) > 0)) {
+        const defaultState = computeInteractiveState(parsed.value, defaults);
+        assert.ok(
+          defaultState.outputs.some((o) => o.threshold !== undefined),
+          "Expected default README interactive example to match a threshold badge",
+        );
       }
     }
   });

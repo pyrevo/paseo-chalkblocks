@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  compileExpression,
   evaluateExpression,
   substituteFormulaTemplate,
   validateExpression,
@@ -121,6 +122,42 @@ describe("substituteFormulaTemplate", () => {
     assert.equal(
       formatMathExpression(substituteFormulaTemplate("10^{{x}}", { x: -5 })),
       "10⁻⁵",
+    );
+  });
+});
+
+describe("compileExpression", () => {
+  it("parses once and reuses AST across multiple scopes with allowedVars enforcement", () => {
+    const res = compileExpression("1 / (1 + exp(-k * (x - x0)))", new Set(["x", "k", "x0"]));
+    assert.equal(res.ok, true);
+    if (!res.ok) return;
+
+    const mid = res.compiled.evaluate({ x: 2, k: 3, x0: 2 });
+    assert.equal(mid, 0.5);
+    const high = res.compiled.evaluate({ x: 10, k: 1, x0: 0 });
+    assert.ok(high !== null && high > 0.9999 && high < 1);
+    const missing = res.compiled.evaluate({ x: 2, k: 3 });
+    assert.equal(missing, null);
+    assert.equal(Object.is(res.compiled.evaluate({ x: -0, k: 1, x0: 0 }), 0.5), true);
+  });
+
+  it("handles singularities, -0 normalization, syntax errors, unknown vars, and depth overflow", () => {
+    const divRes = compileExpression("1 / x", new Set(["x"]));
+    assert.equal(divRes.ok, true);
+    if (!divRes.ok) return;
+    assert.equal(divRes.compiled.evaluate({ x: 0 }), null);
+    assert.equal(divRes.compiled.evaluate({ x: 2 }), 0.5);
+
+    const negZero = compileExpression("x", new Set(["x"]));
+    assert.equal(negZero.ok, true);
+    if (!negZero.ok) return;
+    assert.equal(Object.is(negZero.compiled.evaluate({ x: -0 }), 0), true);
+
+    assert.equal(compileExpression("unknown + 1", new Set(["x"])).ok, false);
+    assert.equal(compileExpression("x +", new Set(["x"])).ok, false);
+    assert.equal(
+      compileExpression("(".repeat(35) + "x" + ")".repeat(35), new Set(["x"])).ok,
+      false,
     );
   });
 });
