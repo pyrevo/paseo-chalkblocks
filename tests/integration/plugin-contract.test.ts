@@ -161,6 +161,32 @@ describe("paseo runtime boundary and cross-platform audit", () => {
       );
     }
   });
+
+  it("ships zero runtime dependencies and zero eval/new Function calls", () => {
+    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+    };
+    assert.equal(
+      Object.keys(pkg.dependencies ?? {}).length,
+      0,
+      "plugin/package.json must keep zero runtime dependencies",
+    );
+    const codeFiles = [
+      resolve(PLUGIN_DIR, "index.client.tsx"),
+      resolve(PLUGIN_DIR, "index.server.ts"),
+      ...collectFiles(resolve(PLUGIN_DIR, "client")),
+      ...collectFiles(resolve(PLUGIN_DIR, "server")),
+      ...collectFiles(resolve(PLUGIN_DIR, "shared")),
+    ];
+    for (const file of codeFiles) {
+      const content = readFileSync(file, "utf8");
+      assert.equal(
+        /\beval\s*\(|\bnew\s+Function\s*\(/.test(content),
+        false,
+        `Forbidden eval()/new Function() detected in ${file}`,
+      );
+    }
+  });
 });
 
 describe("server contribution contract", () => {
@@ -563,10 +589,18 @@ describe("README.md showcase and accuracy contract", () => {
   it("documents Paseo >= 0.23.2 (daemon and app), chalkblocks install commands, and no old slug ad", () => {
     const readme = readReadme();
     const publishing = readFileSync(resolve(ROOT_DIR, "docs/PUBLISHING.md"), "utf8");
+    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
+      version: string;
+    };
+    const tag = `v${pkg.version}`;
     const installSection = extractSection(readme, "## Install");
     assert.match(installSection, />=\s*0\.23\.2/, "Install section must state Paseo >= 0.23.2");
     assert.match(installSection, /\bdaemon\b/i, "Install section must mention daemon requirement");
     assert.match(installSection, /\bapp\b/i, "Install section must mention app requirement");
+    assert.ok(
+      installSection.includes(`paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref ${tag}`),
+      `Install section must document pinned GitHub install command with --ref ${tag}`,
+    );
     assert.match(
       installSection,
       /paseo plugin install github:pyrevo\/paseo-chalkblocks:plugin --ref main/,
@@ -741,5 +775,31 @@ describe("README.md showcase and accuracy contract", () => {
       );
     }
     assert.ok(checked.length >= 10, `Expected README.md link checker to verify >=10 local links, got ${checked.length}`);
+  });
+
+  it("includes CHANGELOG.md (v0.1.0, v0.2.0, v0.3.0 + rename migration) and CONTRIBUTING.md", () => {
+    const changelogPath = resolve(ROOT_DIR, "CHANGELOG.md");
+    assert.ok(existsSync(changelogPath), "Expected CHANGELOG.md at repo root");
+    const changelog = readFileSync(changelogPath, "utf8");
+    for (const token of [
+      "v0.3.0",
+      "v0.2.0",
+      "v0.1.0",
+      "paseo-chalkblocks",
+      "chalk-flow",
+      "chalk-interactive",
+      "openghost-*",
+      "og-*",
+      "paseo plugin add pyrevo/paseo-chalkblocks",
+    ]) {
+      assert.ok(changelog.includes(token), `Expected CHANGELOG.md to include "${token}"`);
+    }
+
+    const contributingPath = resolve(ROOT_DIR, "CONTRIBUTING.md");
+    assert.ok(existsSync(contributingPath), "Expected CONTRIBUTING.md at repo root");
+    const contributing = readFileSync(contributingPath, "utf8");
+    for (const cmd of ["npm test", "npm run typecheck:plugin", "npm run validate"]) {
+      assert.ok(contributing.includes(cmd), `Expected CONTRIBUTING.md to document "${cmd}"`);
+    }
   });
 });

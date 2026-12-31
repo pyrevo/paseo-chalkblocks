@@ -36,7 +36,10 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
 2. Install from GitHub or from a local checkout:
    ```bash
-   # Latest six-renderer build on main (includes live curves & threshold badges)
+   # Recommended pinned six-renderer release
+   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.0
+
+   # Or track latest changes on main
    paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref main
 
    # Or from a local checkout
@@ -130,6 +133,8 @@ npm run validate          # Validate Cycle 1 catalog schema, scope guard, and co
 ## Documentation & Data
 
 - [`plugin/OVERVIEW.md`](plugin/OVERVIEW.md) — Paseo plugin listing overview and capabilities/limits summary.
+- [`CHANGELOG.md`](CHANGELOG.md) — Release history and rename migration notes.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — Local setup, verification commands, and architectural guardrails.
 - [`plugin/assets/`](plugin/assets/) — 7 English 1920×1080 showcase slides and promo video referenced in `plugin/paseo-plugin.json`, plus 3 raw mobile screenshots kept on disk (excluded from `manifest.media`).
 - [`docs/media/paseo-chalkblocks-promo-15s.mp4`](docs/media/paseo-chalkblocks-promo-15s.mp4) — 15-second horizontal promo video.
 - [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Release checklist, GitHub monorepo install, optional npm publish, and `getpaseo/plugins` submission steps.

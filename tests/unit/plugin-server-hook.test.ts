@@ -92,6 +92,9 @@ describe("handleAgentOpenBefore", () => {
       "1-2 visual blocks",
       'default to "horizontal"',
       "provide `y` or `value`",
+      "bare param names",
+      "NEVER `{{...}}`",
+      "xVar must differ",
       "Prefer",
       "NEVER use ```json",
     ]) {
