@@ -345,6 +345,27 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #27 — Adaptive Chromatic Accent Fallback on Monochrome Host Themes
+
+- **Date**: 2026-12-31
+- **Issue**: [#27](https://github.com/pyrevo/paseo-openghost/issues/27)
+- **Branch**: `fix/monochrome-accent-palette`
+
+### Decisions & Rationale
+
+1. **Preserve chromatic host accents, fall back only when monochrome**  
+   *Why*: On macOS Desktop, Paseo's default dark theme uses white (`#ffffff`) as `theme.colors.accent`, making curves, bars, sliders, active presets, flow highlights, and positive heatmap cells appear monochrome. `plugin/client/lib/theme-colors.ts` detects achromatic colors (hex, `rgb`/`rgba`, `hsl`/`hsla`, `oklch`, named neutrals) and substitutes OpenGhost blue (`#4A9EF5` / `#0B1120` on dark, `#2563EB` / `#FFFFFF` on light), while keeping chromatic themes (e.g. Android green) untouched.
+2. **Centralize accent/series/threshold resolution with paired `accentForeground`**  
+   *Why*: Prevents mismatched contrast pairs (e.g., light text on bright fallback blue in `HeatmapView` and `TraceBlock` active step pills) and removes duplicated `resolveColor` helpers from components.
+
+### Adversarial Review Outcomes (Issue #27)
+
+- Added `pickReadableTextColor` (exact sRGB alpha compositing + WCAG contrast ratio check) in `theme-colors.ts` and wired it into `HeatmapView` so cell text stays legible at every opacity on both dark (`#4A9EF5`) and light (`#2563EB`) fallback accents.
+- Migrated `TableBlock.tsx` (active sort column header + `"Row detail"` heading) to `resolveVisualAccent(theme).accent`, reused hoisted `accent` in `ExplainBlock.tsx`, and added a contract guard in `tests/integration/plugin-contract.test.ts` forbidding direct `theme.colors.accent` / `accentForeground` reads inside `plugin/client/components/`.
+- Hardened `theme-colors.ts` CSS color parsing (alpha handling, `transparent` rejection, strict token validation, achromatic `hsl`/`oklch` lightness, `oklch` `%` chroma, `silver`/`lightgray`/`hsl`/`oklch` in `isLightSurface`, and IEC 61966-2-1 `0.04045` linearization constant).
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
