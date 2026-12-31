@@ -85,6 +85,8 @@ describe("handleAgentOpenBefore", () => {
       "heatmap",
       "matrix",
       "1-2 visual blocks",
+      'default to "horizontal"',
+      "provide `y` or `value`",
       "Prefer",
       "NEVER use ```json",
     ]) {

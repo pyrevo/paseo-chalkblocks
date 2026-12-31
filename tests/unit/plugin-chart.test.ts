@@ -418,6 +418,105 @@ describe("multi-series charts and nice axis ticks", () => {
     assert.equal(plot.series[0]?.segments.length, 1);
     assert.ok((plot.series[0]?.endPoint?.py ?? 999) < (plot.series[1]?.endPoint?.py ?? 0));
   });
+
+  it("accepts { x, y } points without value and normalizes value = value ?? y", () => {
+    const multiXY = parseChartBlock(
+      JSON.stringify({
+        title: "Lookup latency by table size",
+        type: "line",
+        xLabel: "Rows",
+        yLabel: "ms",
+        series: [
+          {
+            name: "Full scan",
+            data: [
+              { x: 10, y: 0 },
+              { x: 1000, y: 480 },
+            ],
+          },
+          {
+            name: "With index",
+            data: [
+              { x: 10, y: 2 },
+              { x: 1000, y: 3 },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(multiXY.ok, true);
+    if (!multiXY.ok) return;
+    assert.equal(multiXY.value.series?.[0]?.data[0]?.value, 0);
+    assert.equal(multiXY.value.series?.[0]?.data[1]?.value, 480);
+    const plot = computeMultiSeriesPlot(multiXY.value, 360, 200);
+    assert.equal(plot.series[0]?.endLabel, "480");
+    assert.equal(plot.series[1]?.endLabel, "3");
+
+    const singleXY = parseChartBlock(
+      JSON.stringify({
+        title: "Single series XY",
+        type: "scatter",
+        data: [
+          { label: "10k", x: 10, y: 5 },
+          { label: "zero-val", x: 20, value: 0, y: 5 },
+        ],
+      }),
+    );
+    assert.equal(singleXY.ok, true);
+    if (!singleXY.ok) return;
+    assert.equal(singleXY.value.data?.[0]?.value, 5);
+    assert.equal(singleXY.value.data?.[1]?.value, 0);
+    assert.equal(singleXY.value.data?.[1]?.y, 5);
+
+    const singlePlot = computeMultiSeriesPlot(singleXY.value, 360, 200);
+    assert.equal(singlePlot.series[0]?.endLabel, "0");
+
+    // Non-coordinate charts also normalize { label, y } -> value
+    for (const type of ["bar", "metric", "histogram"] as const) {
+      const normalized = parseChartBlock(
+        JSON.stringify({ title: `T ${type}`, type, data: [{ label: "A", y: 10 }] }),
+      );
+      assert.equal(normalized.ok, true);
+      if (normalized.ok) {
+        assert.equal(normalized.value.data?.[0]?.value, 10);
+      }
+    }
+
+    const missingBothSeries = parseChartBlock(
+      JSON.stringify({
+        title: "Missing both series",
+        type: "line",
+        series: [{ name: "S1", data: [{ x: 10 }] }],
+      }),
+    );
+    assert.equal(missingBothSeries.ok, false);
+
+    const missingBothData = parseChartBlock(
+      JSON.stringify({
+        title: "Missing both data",
+        type: "scatter",
+        data: [{ label: "A", x: 10 }],
+      }),
+    );
+    assert.equal(missingBothData.ok, false);
+
+    assert.equal(
+      parseChartBlock(JSON.stringify({ title: "Null y", type: "line", series: [{ name: "S1", data: [{ x: 10, y: null }] }] })).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(JSON.stringify({ title: "Null val", type: "scatter", data: [{ label: "A", value: null, y: 5 }] })).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock('{"title":"Inf y","type":"line","series":[{"name":"S1","data":[{"x":10,"y":1e309}]}]}').ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock('{"title":"NegInf y","type":"line","series":[{"name":"S1","data":[{"x":10,"y":-1e309}]}]}').ok,
+      false,
+    );
+  });
 });
 
 describe("histogram and heatmap charts", () => {

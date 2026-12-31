@@ -198,7 +198,24 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
     assert.ok(ciWorkflow.includes("npm run validate"));
   });
 
-  it("passes tsc --noEmit against @getpaseo/plugin@0.23.2", () => {
+  it("includes an upstream @getpaseo/plugin compatibility workflow without mutating lockfiles", () => {
+    const compatWorkflow = readFileSync(
+      resolve(ROOT_DIR, ".github/workflows/paseo-compat.yml"),
+      "utf8",
+    );
+    assert.ok(compatWorkflow.includes("schedule:"));
+    assert.ok(compatWorkflow.includes("workflow_dispatch:"));
+    assert.ok(compatWorkflow.includes("contents: read"));
+    assert.ok(compatWorkflow.includes("issues: write"));
+    assert.ok(compatWorkflow.includes("npm view @getpaseo/plugin version"));
+    assert.ok(compatWorkflow.includes("--no-save --no-package-lock"));
+    assert.ok(compatWorkflow.includes("github.paginate"));
+    assert.ok(compatWorkflow.includes("repeat(longest + 1)"));
+    assert.ok(compatWorkflow.includes("npm run typecheck:plugin"));
+    assert.ok(compatWorkflow.includes("npm test"));
+  });
+
+  it("passes tsc --noEmit against installed @getpaseo/plugin", () => {
     execFileSync("npm", ["--prefix", "plugin", "run", "typecheck"], {
       cwd: ROOT_DIR,
       encoding: "utf8",

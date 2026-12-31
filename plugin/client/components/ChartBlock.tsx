@@ -332,8 +332,8 @@ function HeatmapView({
   const layout = useMemo(() => computeHeatmapLayout(spec), [spec]);
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
-  const labelWidth = compact ? 64 : 84;
-  const cellWidth = compact ? 52 : 68;
+  const labelWidth = compact ? 64 : 96;
+  const cellWidth = compact ? 52 : 76;
 
   let selectedCell: { rowLabel: string; colLabel: string; value: number } | undefined;
   if (selectedKey) {

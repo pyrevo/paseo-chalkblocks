@@ -197,6 +197,29 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Cycle 5b — Pre-`v0.1.0` Field-Test Fix & Upstream Paseo Compat CI
+
+- **Date**: 2026-12-31
+- **Issue**: [#12](https://github.com/pyrevo/paseo-openghost/issues/12)
+- **Branch**: `feat/pre-v010-xy-points-paseo-compat`
+
+### Decisions & Rationale
+
+1. **Accept `{ x, y }` chart points without requiring `value` (`plugin/shared/chart.ts`, `plugin/shared/prompt.ts`)**  
+   *Why*: During English showcase screenshot capture on macOS, DeepSeek V4.1 Flash naturally emitted `{ x, y }` inside a multi-series `line` chart, failing validation on `series.0.data.0.value`. Both `ChartDatumSchema` and `SeriesPointSchema` now accept either finite `value` or finite `y` and normalize `value = value ?? y` (using nullish coalescing so `0` is preserved), while rejecting points missing both. Updated `OPENGHOST_SYSTEM_PROMPT` to document `y` or `value` and default short 2–5 node `openghost-flow` blocks to `horizontal`.
+2. **Wider desktop `HeatmapView` labels (`plugin/client/components/ChartBlock.tsx`)**  
+   *Why*: Desktop screenshot review showed medium snake_case feature names (e.g. `rows_scanned`) truncating slightly on macOS despite ample room. Widened desktop `labelWidth` (`84 → 96`) and `cellWidth` (`68 → 76`) while keeping compact/mobile dimensions unchanged inside the horizontal `ScrollView`.
+3. **Separate upstream compatibility workflow (`.github/workflows/paseo-compat.yml`)**  
+   *Why*: `ci.yml` validates only against the pinned `@getpaseo/plugin@0.23.2`. A separate weekly/manual workflow checks `npm view @getpaseo/plugin version`, installs newer releases ephemerally with `--no-save --no-package-lock` so `plugin/package-lock.json` stays untouched, runs `typecheck:plugin` and `npm test`, and opens a deduplicated GitHub issue on failure without blocking PR `verify` checks.
+
+### Adversarial Review Outcomes (Cycle 5b)
+
+- Hardened `.github/workflows/paseo-compat.yml`: dynamic backtick fence around log tails (so triple backticks from `OPENGHOST_SYSTEM_PROMPT` diffs never break issue markdown), grouped `npm ci`/`install`/`typecheck`/`test` inside `{ ... } 2>&1 | tee /tmp/paseo-compat.log` so `ERESOLVE` failures are captured, paginated `github.paginate` issue deduplication, and `set -o pipefail` + single-line validation on `npm view`.
+- Unified `value` vs `y` precedence in `plugin/client/lib/chart-math.ts`: since `ChartDatumSchema` and `SeriesPointSchema` normalize `value = value ?? y`, coordinate plots now read canonical `pt.value` directly.
+- Expanded edge-case tests in `tests/unit/plugin-chart.test.ts` (`null`/`±1e309` rejections, `{ label, y }` normalization on `bar`/`metric`/`histogram`, `computeMultiSeriesPlot` `value: 0` vs `y: 5` consistency), `tests/unit/plugin-json-autodetect.test.ts` (multi-series `{ x, y }`), and `tests/integration/plugin-contract.test.ts` (`github.paginate`, dynamic fence, version-agnostic `tsc --noEmit` title).
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
