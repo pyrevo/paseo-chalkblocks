@@ -1,4 +1,4 @@
-# Publishing `paseo-openghost` (`v0.1.0`)
+# Publishing `paseo-openghost` (`v0.2.0`)
 
 This guide covers pre-release verification, direct GitHub monorepo installation, optional npm publishing, and submission to the official [Paseo Plugin Registry](https://github.com/getpaseo/plugins).
 
@@ -28,15 +28,15 @@ Because the plugin lives in the `plugin/` subdirectory of this repository, users
 paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main
 ```
 
-After tagging a release on `main` (e.g. `v0.1.0`), pin the tag:
+After tagging a release on `main` (e.g. `v0.2.0`), pin the tag:
 
 ```bash
-paseo plugin install github:pyrevo/paseo-openghost:plugin --ref v0.1.0
+paseo plugin install github:pyrevo/paseo-openghost:plugin --ref v0.2.0
 ```
 
 ## 3. Optional npm Publish
 
-The `plugin/` package is ready to publish (`private` removed, `version: "0.1.0"`, `license: "MIT"`, `publishConfig.access: "public"`, `plugin/LICENSE` included).
+The `plugin/` package is ready to publish (`private` removed, `version: "0.2.0"`, `license: "MIT"`, `publishConfig.access: "public"`, `plugin/LICENSE` included).
 
 1. Check whether the unscoped name `paseo-openghost` is available on npm; if taken, switch `name` in `plugin/package.json` (and sync `plugin/package-lock.json`) to a scoped name such as `@pyrevo/paseo-openghost`.
 2. Publish from `plugin/`:
@@ -51,11 +51,11 @@ Before opening the registry submission issue:
 1. **English default media (done)**: 5 English 1920×1080 showcase slides (with `assets/slide-hero.png` as card thumbnail), a 15-second promo video (`assets/paseo-openghost-promo-15s.mp4`), and 3 light mobile screenshots are bundled under `plugin/assets/`, listed in `"media"` inside `plugin/paseo-plugin.json`, and included via `"assets/"` in `plugin/package.json` `"files"`. Any localized media belongs under `translations.<locale>.media`, never in default `media`.
 2. **Tag the release on `main`**:
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag -a v0.2.0 -m "Release v0.2.0: openghost-interactive and showcase media"
+   git push origin v0.2.0
    ```
-3. **Open a submission issue** in [`getpaseo/plugins`](https://github.com/getpaseo/plugins):
+3. **Open a submission issue** in [`getpaseo/plugins`](https://github.com/getpaseo/plugins) (or submit a manual ref update after the initial `v0.1.0` review in [`getpaseo/plugins#8394`](https://github.com/getpaseo/plugins/issues/8394) / PR [`#8395`](https://github.com/getpaseo/plugins/pull/8395) merges):
    - Issue title: `Paseo OpenGhost`
-   - Source: `https://github.com/pyrevo/paseo-openghost/tree/v0.1.0/plugin` (pinned to the release tag; or your published npm package name)
+   - Source: `https://github.com/pyrevo/paseo-openghost/tree/v0.2.0/plugin` (pinned to the release tag; or your published npm package name)
    - Select the relevant categories and submit.
 4. Wait for the automated review PR and address any `REVIEW.md` feedback. Once merged, users can install the reviewed listing via `paseo plugin add <owner>/<slug>`.

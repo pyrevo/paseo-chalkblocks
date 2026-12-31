@@ -274,6 +274,29 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Release `v0.2.0` — Version Bump & Release Docs Alignment
+
+- **Date**: 2026-12-31
+- **Issue**: [#18](https://github.com/pyrevo/paseo-openghost/issues/18)
+- **Branch**: `release/v0.2.0`
+
+### Decisions & Rationale
+
+1. **Bump version in a dedicated PR before tagging `main`**  
+   *Why*: With squash merges enabled on protected `main`, tagging a branch commit would point to an orphaned SHA. Preparing `0.2.0` in a PR lets us place the annotated `v0.2.0` tag directly on the merged `main` commit with zero post-tag drift.
+2. **Keep `v0.1.0` tag and `getpaseo/plugins#8394` / `#8395` untouched**  
+   *Why*: The initial registry submission is actively reviewing tag `v0.1.0` (`2b91c93`). Once `#8395` merges, the registry listing can be updated manually to `v0.2.0` (`openghost-interactive`, updated showcase media, and Issue #16 README fixes).
+3. **Sync root `package.json`, `plugin/package.json`, `plugin/package-lock.json`, `README.md`, and `docs/PUBLISHING.md` via contract tests**  
+   *Why*: Dynamic checks in `tests/integration/plugin-contract.test.ts` prevent future version drift across manifests, lockfiles, install commands, and publishing instructions.
+
+### Adversarial Review Outcomes (Release `v0.2.0`)
+
+- Updated `docs/PUBLISHING.md` contract test to match annotated `git tag -a v${version}` + full GitHub install and `tree/v${version}/plugin` URLs, plus negative checks against stale `v0.1.0` instructions.
+- Removed the hardcoded `"0.2.0"` pin from `tests/integration/plugin-contract.test.ts` so all version parity checks stay genuinely dynamic against `plugin/package.json` (consistent with Cycle 5).
+- Replaced brittle `\bv0.1.0\b` coupling in the `README.md` `## Install` test with a negative check forbidding `--ref v0.1.0`, and aligned `README.md` to cite both `getpaseo/plugins#8394` and review PR `#8395`.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
