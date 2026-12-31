@@ -70,7 +70,7 @@ npm run plan        # Print dry-run install/verify/rollback commands for recomme
 ## Documentation & Data
 
 - [`plugin/OVERVIEW.md`](plugin/OVERVIEW.md) — Paseo plugin listing overview and capabilities/limits summary.
-- [`plugin/assets/`](plugin/assets/) — English desktop (dark) and mobile (light) showcase screenshots referenced in `plugin/paseo-plugin.json`.
+- [`plugin/assets/`](plugin/assets/) — English 1920×1080 showcase slides, 15s promo video, and light mobile screenshots referenced in `plugin/paseo-plugin.json`.
 - [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Release checklist, GitHub monorepo install, optional npm publish, and `getpaseo/plugins` submission steps.
 - [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary (Cycles 1–6), architectural decisions, and domain glossary.
 - [`docs/PLUGIN_EVALUATION.md`](docs/PLUGIN_EVALUATION.md) — Cycle 1 community plugin comparison, mobile fallback policy, and conflict matrix.
