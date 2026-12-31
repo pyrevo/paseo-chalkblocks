@@ -1,7 +1,7 @@
 {
   "name": "paseo-openghost",
   "version": "0.1.0",
-  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, code traces, and study cards) for Paseo.",
+  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, code traces, study cards, and explorable parameter sandboxes) for Paseo.",
   "license": "MIT",
   "author": "Massimiliano Volpe",
   "repository": {

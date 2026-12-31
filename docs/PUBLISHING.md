@@ -48,7 +48,7 @@ The `plugin/` package is ready to publish (`private` removed, `version: "0.1.0"`
 
 Before opening the registry submission issue:
 
-1. **English default screenshots (done)**: 6 English showcase screenshots (3 dark desktop + 3 light mobile) are bundled under `plugin/assets/`, listed in `"media"` inside `plugin/paseo-plugin.json`, and included via `"assets/"` in `plugin/package.json` `"files"`. Any localized screenshots belong under `translations.<locale>.media`, never in default `media`.
+1. **English default media (done)**: 5 English 1920×1080 showcase slides (with `assets/slide-hero.png` as card thumbnail), a 15-second promo video (`assets/paseo-openghost-promo-15s.mp4`), and 3 light mobile screenshots are bundled under `plugin/assets/`, listed in `"media"` inside `plugin/paseo-plugin.json`, and included via `"assets/"` in `plugin/package.json` `"files"`. Any localized media belongs under `translations.<locale>.media`, never in default `media`.
 2. **Tag the release on `main`**:
    ```bash
    git tag v0.1.0

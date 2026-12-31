@@ -221,6 +221,33 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Cycle 6 — `openghost-interactive` (`og-sim`): Explorable Parameter Sandboxes
+
+- **Date**: 2026-12-31
+- **Issue**: [#14](https://github.com/pyrevo/paseo-openghost/issues/14)
+- **Branch**: `feat/cycle-6-openghost-interactive`
+
+### Decisions & Rationale
+
+1. **Zero-`eval` recursive-descent evaluator (`plugin/client/lib/expr-eval.ts`)**  
+   *Why*: Explorable "what-if" widgets (DMR methylation ratios, Bayes updates, shrinkage `λ`, ROC thresholds) need live arithmetic without ever invoking `eval()`, `new Function()`, or external libraries. The parser caps length (`240`), token count (`128`), and nesting depth (`32`), checks exact function arity, rejects prototype keys, and returns `null` on singularities/overflows.
+2. **Cross-platform sliders & steppers (`plugin/client/components/InteractiveBlock.tsx`)**  
+   *Why*: Built strictly with React Native primitives (`View`, `Pressable`, `ScrollView`, `Text`) so identical controls work on macOS, Web, iOS, and Android. Pairs tappable track positioning (`locationX` / `offsetX`) with `−` / `+` steppers for precise mobile adjustments, dynamic comparison bars, preset pills, `Reset`, and live formula cards with the Android combining-diacritic fallback.
+3. **Keep `plugin/package.json` at `0.1.0` during registry review**  
+   *Why*: `getpaseo/plugins#8395` is currently reviewing tag `v0.1.0`; bumping the package version waits for Cycle 6's release tag (`v0.2.0`).
+
+### Adversarial Review Outcomes (Cycle 6)
+
+- Removed single-brace `{param}` fallback from `substituteFormulaTemplate` so LaTeX arguments (`\frac{1}{N}`, `\vec{v}`, `\tilde{p}`, `\mathrm{x}`) are never corrupted; wrapped negative `{{param}}` values before `^` as `(-5)` and after `^` as `{-5}` so `formatMathExpression` renders `(-5)²` and `10⁻⁵`.
+- Fixed `ExprParser` depth accounting so precedence hand-offs do not consume recursion depth (nested parens/calls now support up to the true `MAX_DEPTH = 32` instead of failing at depth 7) and normalized `-0` to `0` on variable reads.
+- Hardened `snapParamValue` to preserve exact `min`/`max` endpoints on uneven steps and use `toPrecision(12)` for tiny steps (`< 1e-12`); eliminated duplicate `JSON.parse` calls in `parseInteractiveBlock` while keeping `hasForbiddenPresetKey` active before Zod strips `__proto__`.
+- Rejected empty `presets[].values: {}` in `InteractivePresetSchema`, added regression tests for `presets[].values` prototype keys (`__proto__`, `constructor`, `prototype`), uneven/tiny steps, depth 10/35, and LaTeX collision safety.
+- Enhanced `InteractiveBlock` accessibility and mobile UX: added `accessibilityValue` + `accessibilityActions` (`increment`/`decrement`) on the slider track, bumped touch targets (`hitSlop={8}` on steppers, vertical `hitSlop` on tracks/pills), added a centered zero baseline for mixed positive/negative comparison bars, and keyed `<InteractiveContent key={input.code} />` for instant resets without stale renders.
+- Updated `plugin/package.json` description and stale `"all 5"` test titles in `plugin-server-hook.test.ts` and `plugin-contract.test.ts`.
+- Installed marketing showcase media pack in `plugin/assets/` (5 framed 1920×1080 slides with `slide-hero.png` as thumbnail showing all 6 pills and `slide-overview.png` updated to "Six renderers. One plugin.", `paseo-openghost-promo-15s.mp4`, and 3 light mobile screenshots), removed superseded raw desktop PNGs and the `.zip` archive, wired `plugin/paseo-plugin.json` `media`, and enforced Paseo media extensions + thumbnail-first + no `.zip` rules in `tests/integration/plugin-contract.test.ts`.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
@@ -228,5 +255,7 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - **Conflict Rule**: A machine-checked constraint between 2 or more plugins marked `error` (mutually exclusive, blocks install plans by default) or `warning` (overlapping behavior surfaced during planning).
 - **Profile**: A named, reproducible subset of catalog plugins tailored to a specific workflow (`recommended-ds-chat`, `inline-genui-chat`, `minimal-inline-chat`).
 - **Dry-Run Install Plan**: Shell-safe `paseo plugin add`, verify (`paseo plugin ls`), and rollback (`paseo plugin remove`) commands plus prerequisites generated without modifying the user's live daemon.
-- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-openghost` (`openghost-flow`, `openghost-chart`, `openghost-table`, `openghost-trace`, or `openghost-explain`).
+- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-openghost` (`openghost-flow`, `openghost-chart`, `openghost-table`, `openghost-trace`, `openghost-explain`, or `openghost-interactive`).
+- **Interactive Sandbox (`openghost-interactive` / `og-sim`)**: An explorable in-chat widget combining sliders/steppers, preset pills, dynamic comparison bars, and live-evaluated math formulas.
+- **Safe Expression Evaluator**: A bounded recursive-descent arithmetic parser (`expr-eval.ts`) that validates variables/arity and evaluates formulas with zero `eval()`, `new Function()`, or external runtime dependencies.
 - **Streaming Fence (`closed`)**: Boolean passed by Paseo to `addCodeBlockRenderer`; `false` while the closing fence line has not arrived yet, preventing flicker or parse errors during streaming.

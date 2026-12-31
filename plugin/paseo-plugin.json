@@ -1,11 +1,14 @@
 {
   "id": "paseo-openghost",
   "name": "Paseo OpenGhost",
-  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, step-by-step code traces, and study cards) for Data Science and Study.",
+  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, code traces, study cards, and explorable parameter sandboxes) for Data Science and Study.",
   "media": [
-    "assets/desktop-flow-and-line-chart.png",
-    "assets/desktop-heatmap-and-explain.png",
-    "assets/desktop-explain-card.png",
+    "assets/slide-hero.png",
+    "assets/paseo-openghost-promo-15s.mp4",
+    "assets/slide-flow-chart.png",
+    "assets/slide-heatmap.png",
+    "assets/slide-explain.png",
+    "assets/slide-overview.png",
     "assets/mobile-light-chart-and-heatmap.jpg",
     "assets/mobile-light-explain.jpg",
     "assets/mobile-light-flow.jpg"

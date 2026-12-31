@@ -1,10 +1,11 @@
 import { parseChartBlock } from "./chart-math.ts";
 import { parseExplainBlock } from "./explain-model.ts";
 import { parseFlowBlock } from "./flow-model.ts";
+import { parseInteractiveBlock } from "./interactive-engine.ts";
 import { parseTableBlock } from "./table-engine.ts";
 import { parseTraceBlock } from "./trace-engine.ts";
 
-export type OpenGhostBlockKind = "flow" | "chart" | "table" | "trace" | "explain";
+export type OpenGhostBlockKind = "flow" | "chart" | "table" | "trace" | "explain" | "interactive";
 
 const TRACE_KEYS = new Set(["title", "language", "code", "steps"]);
 const TABLE_KEYS = new Set(["title", "caption", "columns", "rows"]);
@@ -30,6 +31,15 @@ const EXPLAIN_KEYS = new Set([
   "pitfalls",
 ]);
 const FLOW_KEYS = new Set(["title", "caption", "direction", "nodes"]);
+const INTERACTIVE_KEYS = new Set([
+  "title",
+  "subtitle",
+  "params",
+  "bars",
+  "outputs",
+  "presets",
+  "caption",
+]);
 
 function hasOnlyKeys(obj: Record<string, unknown>, allowed: ReadonlySet<string>): boolean {
   const keys = Object.keys(obj);
@@ -116,6 +126,15 @@ export function detectOpenGhostJson(raw: string): OpenGhostBlockKind | null {
     parseFlowBlock(raw).ok
   ) {
     return "flow";
+  }
+
+  if (
+    hasOnlyKeys(obj, INTERACTIVE_KEYS) &&
+    Object.hasOwn(obj, "params") &&
+    Object.hasOwn(obj, "outputs") &&
+    parseInteractiveBlock(raw).ok
+  ) {
+    return "interactive";
   }
 
   return null;

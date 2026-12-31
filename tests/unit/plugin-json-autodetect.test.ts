@@ -114,6 +114,17 @@ describe("detectOpenGhostJson", () => {
       ),
       "flow",
     );
+
+    assert.equal(
+      detectOpenGhostJson(
+        JSON.stringify({
+          title: "DMR ratio",
+          params: [{ name: "treated", label: "Treated", min: 0, max: 100, default: 54 }],
+          outputs: [{ label: "Ratio", expression: "(treated - 50) / (30 - 50)" }],
+        }),
+      ),
+      "interactive",
+    );
   });
 
   it("returns null for normal JSON, unknown extra keys, ambiguous objects, and invalid JSON", () => {
@@ -147,6 +158,18 @@ describe("detectOpenGhostJson", () => {
     // Plain nodes array without detail/emphasis/direction should not hijack generic graph JSON
     assert.equal(
       detectOpenGhostJson(JSON.stringify({ nodes: [{ label: "A" }, { label: "B" }] })),
+      null,
+    );
+    // Generic JSON with params/outputs and unknown extra keys must not be hijacked
+    assert.equal(
+      detectOpenGhostJson(
+        JSON.stringify({
+          title: "Config",
+          params: [{ name: "x", label: "X", min: 0, max: 10, default: 1 }],
+          outputs: [{ label: "Y", expression: "x" }],
+          unknownKey: true,
+        }),
+      ),
       null,
     );
     assert.equal(detectOpenGhostJson("[1, 2, 3]"), null);

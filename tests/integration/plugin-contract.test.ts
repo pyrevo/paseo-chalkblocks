@@ -173,7 +173,7 @@ describe("server contribution contract", () => {
 });
 
 describe("plugin TypeScript typecheck and CI workflow", () => {
-  it("registers all 5 OpenGhost block renderers in index.client.tsx", () => {
+  it("registers all 6 OpenGhost block renderers in index.client.tsx", () => {
     const clientEntry = readFileSync(resolve(PLUGIN_DIR, "index.client.tsx"), "utf8");
     for (const id of [
       "openghost-flow",
@@ -181,6 +181,7 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
       "openghost-table",
       "openghost-trace",
       "openghost-explain",
+      "openghost-interactive",
       "openghost-json-fallback",
     ]) {
       assert.ok(
@@ -301,10 +302,20 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       media?: string[];
     };
     const media = manifest.media ?? [];
-    assert.ok(media.length >= 1, "Expected at least one screenshot in manifest.media");
+    assert.ok(media.length >= 1, "Expected at least one media entry in manifest.media");
+    assert.match(
+      media[0] ?? "",
+      /\.(png|jpe?g|webp|gif)$/i,
+      "Expected first media entry to be an image (store card thumbnail)",
+    );
     for (const item of media) {
       assert.equal(item.startsWith("/"), false, `Expected relative media path, got "${item}"`);
       assert.equal(/\s/.test(item), false, `Expected whitespace-free media path, got "${item}"`);
+      assert.match(
+        item,
+        /\.(png|jpe?g|webp|gif|mp4|webm)$/i,
+        `Expected Paseo-supported media extension, got "${item}"`,
+      );
       assert.ok(
         existsSync(resolve(PLUGIN_DIR, item)),
         `Expected media asset to exist on disk: ${item}`,
@@ -352,7 +363,11 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       "client/lib/math-format.ts",
       "client/components/ExplainBlock.tsx",
       "server/prompt-hook.ts",
+      "shared/interactive.ts",
       "shared/prompt.ts",
+      "client/lib/expr-eval.ts",
+      "client/lib/interactive-engine.ts",
+      "client/components/InteractiveBlock.tsx",
       ...(manifest.media ?? []),
     ]) {
       assert.ok(paths.has(required), `Expected tarball to contain "${required}"`);
@@ -361,6 +376,11 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       [...paths].some((p) => p.endsWith(".DS_Store")),
       false,
       "Tarball must not include .DS_Store",
+    );
+    assert.equal(
+      [...paths].some((p) => p.endsWith(".zip")),
+      false,
+      "Tarball must not include .zip archives",
     );
     assert.equal(
       [...paths].some((p) => p.startsWith("node_modules/")),
