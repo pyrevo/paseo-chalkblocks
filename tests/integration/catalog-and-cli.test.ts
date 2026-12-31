@@ -8,7 +8,7 @@ import type { PluginCatalog } from "../../src/types.ts";
 import { validateCatalog } from "../../src/validator.ts";
 
 const ROOT_DIR = resolve(import.meta.dirname, "../..");
-const CATALOG_PATH = resolve(ROOT_DIR, "presets/paseo-openghost-catalog.json");
+const CATALOG_PATH = resolve(ROOT_DIR, "presets/paseo-chalkblocks-catalog.json");
 const EVALUATION_DOC_PATH = resolve(ROOT_DIR, "docs/PLUGIN_EVALUATION.md");
 const README_PATH = resolve(ROOT_DIR, "README.md");
 const CLI_PATH = resolve(ROOT_DIR, "src/cli.ts");
@@ -18,7 +18,7 @@ function readCatalog(): PluginCatalog {
 }
 
 describe("real catalog and documentation integration", () => {
-  it("validates presets/paseo-openghost-catalog.json with zero errors, zero blocking conflicts, and no chrome-modifying plugins in profiles", () => {
+  it("validates presets/paseo-chalkblocks-catalog.json with zero errors, zero blocking conflicts, and no chrome-modifying plugins in profiles", () => {
     const catalog = readCatalog();
     assert.deepEqual(validateCatalog(catalog), { valid: true, errors: [] });
 
@@ -42,7 +42,7 @@ describe("real catalog and documentation integration", () => {
     }
   });
 
-  it("reports exact OpenGhost coverage and platform readiness for all curated profiles", () => {
+  it("reports exact visual capability coverage and platform readiness for all curated profiles", () => {
     const catalog = readCatalog();
 
     const recommended = evaluateCoverage(catalog, "recommended-ds-chat");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SeriesColorSchema } from "./chart.ts";
 
-export const INTERACTIVE_LANGUAGES = ["openghost-interactive", "og-sim"] as const;
+export const INTERACTIVE_LANGUAGES = ["chalk-interactive", "openghost-interactive", "og-sim"] as const;
 
 export const RESERVED_EXPR_NAMES = new Set([
   "pi",

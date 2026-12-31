@@ -1,8 +1,8 @@
-# Paseo Plugin Evaluation for OpenGhost-Style In-Chat Rendering
+# Paseo Plugin Evaluation for Visual In-Chat Rendering
 
 ## Executive Summary & Scope
 
-OpenGhost ([ANDRETRIPOL/OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost)) stands out for visual explanations directly alongside text: interactive charts, diagrams, math, structured tables, step-by-step code/memory walkthroughs, and image annotations.
+Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost) — Cycle 1 benchmarked existing Paseo plugins for in-chat visual explanations: interactive charts, diagrams, math, structured tables, step-by-step code/memory walkthroughs, and image annotations.
 
 **Scope constraint (Cycle 1)**: This repository focuses **strictly on in-chat agent rendering**—Markdown, LaTeX, charts, diagrams, interactive tables, and readable tool/reasoning cards—**without modifying Paseo's global UI, sidebar, or layout chrome**. That constraint is enforced automatically by `modifiesPaseoChrome` in `validateCatalog` and `buildInstallPlan`.
 
@@ -10,15 +10,15 @@ OpenGhost ([ANDRETRIPOL/OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost)) st
 
 Result of the catalog audit:
 - **75% weighted coverage (`6 full, 0 partial, 2 gap / 8`)** with 0 blocking conflicts (1 advisory warning: `code-block-renderer-overlap`) using `recommended-ds-chat`.
-- **2 genuine OpenGhost gaps** remain with no strong existing Paseo plugin:
+- **2 genuine gaps** remain with no strong existing Paseo plugin:
   1. `step-by-step-code-viz` (high priority): line-by-line execution walkthrough with variable, stack, and heap inspection.
   2. `image-region-annotation` (medium priority): brush/annotate regions on plots or screenshots and send them back to the agent.
 
 No plugin commands are executed automatically by this repo. All plans are **dry-run** commands for manual evaluation.
 
-## OpenGhost vs Paseo Plugin Capability Matrix
+## Visual Capability vs Paseo Plugin Matrix
 
-| Capability | Priority | OpenGhost Reference | Catalog Contributors | Status in `recommended-ds-chat` |
+| Capability | Priority | Benchmark Reference | Catalog Contributors | Status in `recommended-ds-chat` |
 | --- | --- | --- | --- | --- |
 | `side-by-side-visuals` | High | Automatic drawing pane beside chat | `run3134/artifacts` (full*), `zminds/graph-tables` (partial), `genodevelop/refined-chat` (partial) | **Full*** |
 | `interactive-charts` | High | Live embedded charts | `zminds/graph-tables` (full), `derdennis1012/genui` (full), `run3134/artifacts` (partial), `moxonbox/paseo-refined` (partial, excluded) | **Full** |
@@ -29,7 +29,7 @@ No plugin commands are executed automatically by this repo. All plans are **dry-
 | `step-by-step-code-viz` | High | Line execution, stack, heap arrows | *None found in registry* | **Gap** |
 | `image-region-annotation` | Medium | Brush/annotate plot regions | *None found in registry* | **Gap** |
 
-*\*Qualifier on `side-by-side-visuals`: `run3134/artifacts` provides an optional tab beside chat without redesigning Paseo's shell, but unlike OpenGhost it relies on agent skills and manual tab switching rather than automatic synchronized text-to-visual rendering.*
+*\*Qualifier on `side-by-side-visuals`: `run3134/artifacts` provides an optional tab beside chat without redesigning Paseo's shell, but unlike automatic inline rendering it relies on agent skills and manual tab switching.*
 
 ## Plugin Inventory
 
@@ -130,8 +130,8 @@ After manually testing one of the curated profiles in macOS Paseo (`>=0.23.2`), 
 
 ### Cycle 2 Go / No-Go Criteria
 
-- **Stay on Preset (No Custom Plugin)**: If all 5 checks feel clean and the 2 OpenGhost gaps (`step-by-step-code-viz`, `image-region-annotation`) are rarely missed.
-- **Build Targeted In-Chat `paseo-openghost` Plugin**: If at least one real friction point fails—specifically:
+- **Stay on Preset (No Custom Plugin)**: If all 5 checks feel clean and the 2 gaps (`step-by-step-code-viz`, `image-region-annotation`) are rarely missed.
+- **Build Targeted In-Chat `paseo-chalkblocks` Plugin**: If at least one real friction point fails—specifically:
   - line-by-line Python/dataframe/memory execution visualization is needed for study,
   - plot/screenshot region annotation is needed in daily data science reviews,
   - existing plugin fragmentation causes conflicts or regressions across Paseo upgrades, or

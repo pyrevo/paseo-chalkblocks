@@ -3,22 +3,22 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { parseExplainBlock } from "../../plugin/client/lib/explain-model.ts";
-import { detectOpenGhostJson } from "../../plugin/client/lib/json-autodetect.ts";
+import { detectChalkBlockJson } from "../../plugin/client/lib/json-autodetect.ts";
 
 const BTREE_FIXTURE = readFileSync(
   resolve(import.meta.dirname, "../fixtures/deepseek-btree-explain.json"),
   "utf8",
 );
 
-describe("detectOpenGhostJson", () => {
+describe("detectChalkBlockJson", () => {
   it("detects the real DeepSeek B-tree explain fixture emitted inside a generic json fence", () => {
-    assert.equal(detectOpenGhostJson(BTREE_FIXTURE), "explain");
+    assert.equal(detectChalkBlockJson(BTREE_FIXTURE), "explain");
     assert.equal(parseExplainBlock(BTREE_FIXTURE).ok, true);
   });
 
   it("detects valid chart (single, multi-series, histogram, heatmap), table, trace, and flow specs", () => {
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Confusion matrix",
           type: "heatmap",
@@ -35,7 +35,7 @@ describe("detectOpenGhostJson", () => {
       "chart",
     );
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "KPIs",
           type: "metric",
@@ -46,7 +46,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Latency",
           type: "line",
@@ -59,7 +59,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Latency XY",
           type: "line",
@@ -72,7 +72,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Models",
           columns: [{ key: "name", label: "Name" }],
@@ -83,7 +83,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Loop",
           code: ["x = 1"],
@@ -94,7 +94,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           direction: "horizontal",
           nodes: [{ label: "Query" }, { label: "Row" }],
@@ -104,7 +104,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           nodes: [
             { label: "Query", detail: "id = 1" },
@@ -116,7 +116,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "DMR ratio",
           params: [{ name: "treated", label: "Treated", min: 0, max: 100, default: 54 }],
@@ -127,7 +127,7 @@ describe("detectOpenGhostJson", () => {
     );
 
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Sigmoid curve",
           params: [{ name: "k", label: "k", min: 0.5, max: 5, default: 1 }],
@@ -151,23 +151,23 @@ describe("detectOpenGhostJson", () => {
 
   it("returns null for normal JSON, unknown extra keys, ambiguous objects, and invalid JSON", () => {
     assert.equal(
-      detectOpenGhostJson(JSON.stringify({ name: "app", version: "1.0.0", scripts: {} })),
+      detectChalkBlockJson(JSON.stringify({ name: "app", version: "1.0.0", scripts: {} })),
       null,
     );
     assert.equal(
-      detectOpenGhostJson(
-        JSON.stringify({ id: "paseo-openghost", name: "OpenGhost", requirements: { paseo: ">=0.23.2" } }),
+      detectChalkBlockJson(
+        JSON.stringify({ id: "paseo-chalkblocks", name: "Paseo Chalkblocks", requirements: { paseo: ">=0.23.2" } }),
       ),
       null,
     );
     // Title + summary alone without any explain discriminator
     assert.equal(
-      detectOpenGhostJson(JSON.stringify({ title: "Book", summary: "Short blurb" })),
+      detectChalkBlockJson(JSON.stringify({ title: "Book", summary: "Short blurb" })),
       null,
     );
     // Unknown extra top-level key must fail strict check
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "X",
           summary: "Y",
@@ -179,12 +179,12 @@ describe("detectOpenGhostJson", () => {
     );
     // Plain nodes array without detail/emphasis/direction should not hijack generic graph JSON
     assert.equal(
-      detectOpenGhostJson(JSON.stringify({ nodes: [{ label: "A" }, { label: "B" }] })),
+      detectChalkBlockJson(JSON.stringify({ nodes: [{ label: "A" }, { label: "B" }] })),
       null,
     );
     // Generic JSON with params/outputs and unknown extra keys must not be hijacked
     assert.equal(
-      detectOpenGhostJson(
+      detectChalkBlockJson(
         JSON.stringify({
           title: "Config",
           params: [{ name: "x", label: "X", min: 0, max: 10, default: 1 }],
@@ -194,8 +194,8 @@ describe("detectOpenGhostJson", () => {
       ),
       null,
     );
-    assert.equal(detectOpenGhostJson("[1, 2, 3]"), null);
-    assert.equal(detectOpenGhostJson('"hello"'), null);
-    assert.equal(detectOpenGhostJson("{bad json"), null);
+    assert.equal(detectChalkBlockJson("[1, 2, 3]"), null);
+    assert.equal(detectChalkBlockJson('"hello"'), null);
+    assert.equal(detectChalkBlockJson("{bad json"), null);
   });
 });

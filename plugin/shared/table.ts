@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const TABLE_LANGUAGES = ["openghost-table", "og-table"] as const;
+export const TABLE_LANGUAGES = ["chalk-table", "openghost-table", "og-table"] as const;
 
 export const FORBIDDEN_TABLE_KEYS = new Set([
   "__proto__",

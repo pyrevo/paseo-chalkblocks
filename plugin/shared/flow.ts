@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const FLOW_LANGUAGES = ["openghost-flow", "og-flow"] as const;
+export const FLOW_LANGUAGES = ["chalk-flow", "openghost-flow", "og-flow"] as const;
 
 export const FlowEmphasisSchema = z.enum([
   "accent",

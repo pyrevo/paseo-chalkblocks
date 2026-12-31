@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const TRACE_LANGUAGES = ["openghost-trace", "og-trace"] as const;
+export const TRACE_LANGUAGES = ["chalk-trace", "openghost-trace", "og-trace"] as const;
 
 export const TraceVariableSchema = z.object({
   name: z.string().min(1).max(80),

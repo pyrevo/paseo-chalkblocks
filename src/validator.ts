@@ -2,7 +2,7 @@ import {
   CAPABILITY_COVERAGE_LEVELS,
   CAPABILITY_PRIORITIES,
   CONFLICT_SEVERITIES,
-  OPENGHOST_CAPABILITY_IDS,
+  VISUAL_CAPABILITY_IDS,
   PLATFORM_SUPPORT_VALUES,
   PLUGIN_CATEGORIES,
   type ValidationResult,
@@ -80,7 +80,7 @@ export function validateCatalog(raw: unknown): ValidationResult {
   }
 
   const knownCapabilityIds = new Set<string>();
-  const validCapabilityIds = new Set<string>(OPENGHOST_CAPABILITY_IDS);
+  const validCapabilityIds = new Set<string>(VISUAL_CAPABILITY_IDS);
   const validPriorities = new Set<string>(CAPABILITY_PRIORITIES);
 
   for (const [index, entry] of (capabilities as unknown[]).entries()) {

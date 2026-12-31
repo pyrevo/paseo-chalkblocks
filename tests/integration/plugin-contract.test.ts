@@ -11,7 +11,13 @@ import {
   parseInteractiveBlock,
 } from "../../plugin/client/lib/interactive-engine.ts";
 import contributeServer from "../../plugin/index.server.ts";
-import { OPENGHOST_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
+import { CHART_LANGUAGES } from "../../plugin/shared/chart.ts";
+import { EXPLAIN_LANGUAGES } from "../../plugin/shared/explain.ts";
+import { FLOW_LANGUAGES } from "../../plugin/shared/flow.ts";
+import { INTERACTIVE_LANGUAGES } from "../../plugin/shared/interactive.ts";
+import { CHALKBLOCKS_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
+import { TABLE_LANGUAGES } from "../../plugin/shared/table.ts";
+import { TRACE_LANGUAGES } from "../../plugin/shared/trace.ts";
 
 const ROOT_DIR = resolve(import.meta.dirname, "../..");
 const PLUGIN_DIR = resolve(ROOT_DIR, "plugin");
@@ -31,7 +37,7 @@ function collectFiles(dir: string): string[] {
   return results;
 }
 
-describe("paseo-openghost plugin manifest and overview compliance", () => {
+describe("paseo-chalkblocks plugin manifest and overview compliance", () => {
   it("has valid paseo-plugin.json targeting Paseo >=0.23.2", () => {
     const manifest = JSON.parse(
       readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8"),
@@ -41,15 +47,40 @@ describe("paseo-openghost plugin manifest and overview compliance", () => {
       description: string;
       requirements: { paseo: string };
     };
-    assert.equal(manifest.id, "paseo-openghost");
+    assert.equal(manifest.id, "paseo-chalkblocks");
+    assert.equal(manifest.name, "Paseo Chalkblocks");
     assert.equal(manifest.requirements.paseo, ">=0.23.2");
-    assert.ok(manifest.name.length > 0);
+    assert.equal(/openghost/i.test(manifest.description), false);
     assert.ok(manifest.description.length > 0);
   });
 
-  it("keeps OVERVIEW.md free of forbidden installation commands", () => {
+  it("keeps OVERVIEW.md free of forbidden installation commands and includes OpenGhost credit + Cycle 7 features", () => {
     const overview = readFileSync(resolve(PLUGIN_DIR, "OVERVIEW.md"), "utf8");
     assert.equal(/paseo plugin add|npm install|\bnpm i\b/i.test(overview), false);
+    assert.ok(
+      overview.includes(
+        "Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo.",
+      ),
+      "OVERVIEW.md must include exact credit line with OpenGhost link",
+    );
+    assert.match(overview, /live parametric curves/i);
+    assert.match(overview, /marker readout/i);
+    assert.match(overview, /threshold verdict badges/i);
+    for (const tag of [
+      "chalk-flow",
+      "chalk-chart",
+      "chalk-table",
+      "chalk-trace",
+      "chalk-explain",
+      "chalk-interactive",
+    ]) {
+      assert.ok(overview.includes(`\`${tag}\``), `OVERVIEW.md must document "${tag}"`);
+    }
+    assert.equal(
+      /paseo[- ]openghost/i.test(overview),
+      false,
+      "OVERVIEW.md must not carry old Paseo OpenGhost / paseo-openghost naming",
+    );
   });
 });
 
@@ -163,7 +194,7 @@ describe("server contribution contract", () => {
       },
     });
     assert.ok(interactiveResult);
-    assert.deepEqual(interactiveResult.appendSystemPrompt, [OPENGHOST_SYSTEM_PROMPT]);
+    assert.deepEqual(interactiveResult.appendSystemPrompt, [CHALKBLOCKS_SYSTEM_PROMPT]);
 
     const historyResult = await registeredHandler({
       request: {
@@ -191,22 +222,28 @@ describe("server contribution contract", () => {
 });
 
 describe("plugin TypeScript typecheck and CI workflow", () => {
-  it("registers all 6 OpenGhost block renderers in index.client.tsx", () => {
+  it("registers all 6 Chalkblocks renderers in index.client.tsx and preserves permanent legacy aliases", () => {
     const clientEntry = readFileSync(resolve(PLUGIN_DIR, "index.client.tsx"), "utf8");
     for (const id of [
-      "openghost-flow",
-      "openghost-chart",
-      "openghost-table",
-      "openghost-trace",
-      "openghost-explain",
-      "openghost-interactive",
-      "openghost-json-fallback",
+      "chalk-flow",
+      "chalk-chart",
+      "chalk-table",
+      "chalk-trace",
+      "chalk-explain",
+      "chalk-interactive",
+      "chalk-json-fallback",
     ]) {
       assert.ok(
         clientEntry.includes(`id: "${id}"`),
         `Expected index.client.tsx to register renderer "${id}"`,
       );
     }
+    assert.deepEqual(FLOW_LANGUAGES, ["chalk-flow", "openghost-flow", "og-flow"]);
+    assert.deepEqual(CHART_LANGUAGES, ["chalk-chart", "openghost-chart", "og-chart"]);
+    assert.deepEqual(TABLE_LANGUAGES, ["chalk-table", "openghost-table", "og-table"]);
+    assert.deepEqual(TRACE_LANGUAGES, ["chalk-trace", "openghost-trace", "og-trace"]);
+    assert.deepEqual(EXPLAIN_LANGUAGES, ["chalk-explain", "openghost-explain", "og-explain"]);
+    assert.deepEqual(INTERACTIVE_LANGUAGES, ["chalk-interactive", "openghost-interactive", "og-sim"]);
   });
 
   it("includes a GitHub Actions CI workflow running typecheck, tests, and catalog validation", () => {
@@ -243,7 +280,7 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
   });
 });
 
-describe("paseo-openghost publishing readiness", () => {
+describe("paseo-chalkblocks publishing readiness", () => {
   it("has publishable plugin/package.json metadata synced with root package.json and plugin/package-lock.json", () => {
     const rootPkg = JSON.parse(readFileSync(resolve(ROOT_DIR, "package.json"), "utf8")) as {
       version: string;
@@ -304,12 +341,12 @@ describe("paseo-openghost publishing readiness", () => {
     const publishing = readFileSync(resolve(ROOT_DIR, "docs/PUBLISHING.md"), "utf8");
     const tag = `v${pkg.version}`;
     for (const expected of [
-      `# Publishing \`paseo-openghost\` (\`${tag}\`)`,
-      `paseo plugin install github:pyrevo/paseo-openghost:plugin --ref ${tag}`,
+      `# Publishing \`paseo-chalkblocks\` (\`${tag}\`)`,
+      `paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref ${tag}`,
       `version: "${pkg.version}"`,
       `git tag -a ${tag}`,
       `git push origin ${tag}`,
-      `https://github.com/pyrevo/paseo-openghost/tree/${tag}/plugin`,
+      `https://github.com/pyrevo/paseo-chalkblocks/tree/${tag}/plugin`,
     ]) {
       assert.ok(
         publishing.includes(expected),
@@ -346,23 +383,36 @@ describe("paseo-openghost publishing readiness", () => {
     ];
     let prevIndex = -1;
     for (const heading of headings) {
-      const idx = overview.indexOf(heading);
-      assert.ok(idx > prevIndex, `Expected "${heading}" after previous section in OVERVIEW.md`);
-      prevIndex = idx;
+      const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const match = new RegExp(`^${escaped}[ \\t]*$`, "m").exec(overview);
+      assert.ok(match && match.index !== undefined && match.index > prevIndex, `Expected "${heading}" after previous section in OVERVIEW.md`);
+      prevIndex = match.index;
     }
   });
 
-  it("lists existing whitespace-free English media assets in plugin/paseo-plugin.json", () => {
+  it("lists all 8 showcase media entries in exact order inside plugin/paseo-plugin.json", () => {
     const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
       media?: string[];
     };
     const media = manifest.media ?? [];
-    assert.ok(media.length >= 1, "Expected at least one media entry in manifest.media");
-    assert.match(
-      media[0] ?? "",
-      /\.(png|jpe?g|webp|gif)$/i,
-      "Expected first media entry to be an image (store card thumbnail)",
-    );
+    assert.deepEqual(media, [
+      "assets/slide-hero.png",
+      "assets/paseo-chalkblocks-promo-15s.mp4",
+      "assets/slide-flow-chart.png",
+      "assets/slide-heatmap.png",
+      "assets/slide-explain.png",
+      "assets/slide-interactive.png",
+      "assets/slide-overview.png",
+      "assets/slide-mobile.png",
+    ]);
+    for (const rawMobile of [
+      "assets/mobile-light-chart-and-heatmap.jpg",
+      "assets/mobile-light-explain.jpg",
+      "assets/mobile-light-flow.jpg",
+    ]) {
+      assert.equal(media.includes(rawMobile), false, `Expected raw vertical screenshot removed from media: ${rawMobile}`);
+      assert.ok(existsSync(resolve(PLUGIN_DIR, rawMobile)), `Expected raw mobile screenshot kept on disk: ${rawMobile}`);
+    }
     for (const item of media) {
       assert.equal(item.startsWith("/"), false, `Expected relative media path, got "${item}"`);
       assert.equal(/\s/.test(item), false, `Expected whitespace-free media path, got "${item}"`);
@@ -385,7 +435,7 @@ describe("paseo-openghost publishing readiness", () => {
     const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
       media?: string[];
     };
-    const cacheDir = mkdtempSync(join(tmpdir(), "paseo-openghost-npm-cache-"));
+    const cacheDir = mkdtempSync(join(tmpdir(), "paseo-chalkblocks-npm-cache-"));
     let stdout = "";
     try {
       stdout = execFileSync(
@@ -439,6 +489,11 @@ describe("paseo-openghost publishing readiness", () => {
       "Tarball must not include .zip archives",
     );
     assert.equal(
+      paths.has("assets/paseo-openghost-promo-15s.mp4"),
+      false,
+      "Tarball must not include legacy paseo-openghost-promo-15s.mp4",
+    );
+    assert.equal(
       [...paths].some((p) => p.startsWith("node_modules/")),
       false,
       "Tarball must not include node_modules/",
@@ -487,81 +542,75 @@ describe("README.md showcase and accuracy contract", () => {
     const heroArea = firstSectionMatch ? readme.slice(0, firstSectionMatch.index) : readme;
 
     assert.ok(
-      heroArea.includes("![Paseo OpenGhost](plugin/assets/slide-hero.png)"),
+      heroArea.includes("![Paseo Chalkblocks](plugin/assets/slide-hero.png)"),
       "Expected README.md hero area to embed plugin/assets/slide-hero.png before the first ## heading",
     );
     assert.match(
       heroArea,
-      /\[[^\]]+\]\(plugin\/assets\/paseo-openghost-promo-15s\.mp4\)/,
-      "Expected README.md hero area to link plugin/assets/paseo-openghost-promo-15s.mp4 via Markdown link",
+      /\[[^\]]+\]\(docs\/media\/paseo-chalkblocks-promo-15s\.mp4\)/,
+      "Expected README.md hero area to link docs/media/paseo-chalkblocks-promo-15s.mp4 via Markdown link",
     );
-    assert.match(
-      heroArea,
-      /\[[^\]]+\]\(https:\/\/paseo\.sh\/plugins\/pyrevo\/paseo-openghost\)/,
-      "Expected README.md hero area to link the live Paseo registry listing",
+    assert.ok(
+      heroArea.includes(
+        "Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo.",
+      ),
+      "Expected README.md hero area to include exact OpenGhost credit line",
     );
     assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/slide-hero.png")));
-    assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/paseo-openghost-promo-15s.mp4")));
+    assert.ok(existsSync(resolve(ROOT_DIR, "docs/media/paseo-chalkblocks-promo-15s.mp4")));
   });
 
-  it("leads Install with registry add, cites approved PR #8395, and removes pending-review wording", () => {
+  it("documents Paseo >= 0.23.2 (daemon and app), chalkblocks install commands, and no old slug ad", () => {
     const readme = readReadme();
     const publishing = readFileSync(resolve(ROOT_DIR, "docs/PUBLISHING.md"), "utf8");
-    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
-      version: string;
-    };
-    const tag = `v${pkg.version}`;
     const installSection = extractSection(readme, "## Install");
     assert.match(installSection, />=\s*0\.23\.2/, "Install section must state Paseo >= 0.23.2");
     assert.match(installSection, /\bdaemon\b/i, "Install section must mention daemon requirement");
     assert.match(installSection, /\bapp\b/i, "Install section must mention app requirement");
-
-    const registryCmd = "paseo plugin add pyrevo/paseo-openghost";
-    const githubTagCmd = `paseo plugin install github:pyrevo/paseo-openghost:plugin --ref ${tag}`;
-    const githubMainCmd = "paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main";
-    const localCmd = 'paseo plugin install "$(pwd)/plugin"';
-    const registryIdx = installSection.indexOf(registryCmd);
-    const githubTagIdx = installSection.indexOf(githubTagCmd);
-    const githubMainIdx = installSection.indexOf(githubMainCmd);
-    const localIdx = installSection.indexOf(localCmd);
-    assert.ok(registryIdx >= 0, `Install section must lead with "${registryCmd}"`);
-    assert.ok(githubTagIdx >= 0, `Install section must keep pinned "${githubTagCmd}" as an alternative`);
-    assert.ok(githubMainIdx >= 0, `Install section must keep "${githubMainCmd}" as an alternative`);
-    assert.ok(localIdx >= 0, `Install section must keep "${localCmd}" as an alternative`);
-    assert.ok(
-      registryIdx < githubTagIdx && githubTagIdx < githubMainIdx && githubMainIdx < localIdx,
-      "Install commands must be ordered: registry add -> pinned tag -> main -> local checkout",
-    );
-    assert.match(installSection, /getpaseo\/plugins#8395/, "Install section must reference merged PR getpaseo/plugins#8395");
-    assert.match(installSection, /approved/i, "Install section must note approved registry status");
     assert.match(
       installSection,
-      /https:\/\/paseo\.sh\/plugins\/pyrevo\/paseo-openghost/,
-      "Install section must link the live Paseo registry listing",
+      /paseo plugin install github:pyrevo\/paseo-chalkblocks:plugin --ref main/,
+      "Install section must document GitHub install command for paseo-chalkblocks",
+    );
+    assert.match(
+      installSection,
+      /paseo plugin install "\$\(pwd\)\/plugin"/,
+      "Install section must document local checkout install",
+    );
+    assert.match(
+      installSection,
+      /paseo plugin reload paseo-chalkblocks/,
+      "Install section must document reload for paseo-chalkblocks",
     );
     assert.equal(
-      /--ref v0\.1\.0\b/.test(installSection),
+      /paseo plugin add pyrevo\/paseo-openghost/.test(readme),
       false,
-      "Install section must not recommend stale --ref v0.1.0",
+      "README.md must not advertise the old paseo-openghost registry slug",
     );
-    const staleReviewRe = /currently reviewing|is still reviewing|\bunder review\b|\bpending review\b|\bawaiting review\b|\bin review\b|currently reviewing `v0\.1\.0`/i;
+    assert.equal(
+      /paseo\.sh\/plugins\/pyrevo\/paseo-(?:chalkblocks|openghost)/.test(readme),
+      false,
+      "README.md must not link the old or unpublished registry URL yet",
+    );
+    const staleReviewRe = /currently reviewing|is still reviewing|\bunder review\b|\bpending review\b|\bawaiting review\b|\bin review\b/i;
     assert.equal(staleReviewRe.test(readme), false, "README.md must not claim registry submission is still in review");
     assert.equal(staleReviewRe.test(publishing), false, "docs/PUBLISHING.md must not claim registry submission is still in review");
   });
 
-  it("lists all 6 renderers and aliases in Visual Renderers without stale five-renderer wording", () => {
+  it("lists all 6 chalk-* renderers and permanent aliases in Visual Renderers without stale five-renderer wording", () => {
     const readme = readReadme();
     const renderersSection = extractSection(readme, "## Visual Renderers");
-    for (const [id, alias] of [
-      ["openghost-flow", "og-flow"],
-      ["openghost-chart", "og-chart"],
-      ["openghost-table", "og-table"],
-      ["openghost-trace", "og-trace"],
-      ["openghost-explain", "og-explain"],
-      ["openghost-interactive", "og-sim"],
+    for (const [id, legacy, short] of [
+      ["chalk-flow", "openghost-flow", "og-flow"],
+      ["chalk-chart", "openghost-chart", "og-chart"],
+      ["chalk-table", "openghost-table", "og-table"],
+      ["chalk-trace", "openghost-trace", "og-trace"],
+      ["chalk-explain", "openghost-explain", "og-explain"],
+      ["chalk-interactive", "openghost-interactive", "og-sim"],
     ] as const) {
       assert.ok(renderersSection.includes(`\`${id}\``), `Expected ## Visual Renderers to list "${id}"`);
-      assert.ok(renderersSection.includes(`\`${alias}\``), `Expected ## Visual Renderers to list alias "${alias}"`);
+      assert.ok(renderersSection.includes(`\`${legacy}\``), `Expected ## Visual Renderers to list legacy alias "${legacy}"`);
+      assert.ok(renderersSection.includes(`\`${short}\``), `Expected ## Visual Renderers to list short alias "${short}"`);
     }
     assert.equal(
       /(?:five|5)[- ]renderers?\b|five fenced/i.test(readme),
@@ -570,11 +619,11 @@ describe("README.md showcase and accuracy contract", () => {
     );
   });
 
-  it("includes a copy-pasteable schema-valid openghost-interactive example with finite bars, outputs, and clean formulas", () => {
+  it("includes a copy-pasteable schema-valid chalk-interactive example with finite bars, outputs, and clean formulas", () => {
     const tryItSection = extractSection(readReadme(), "## Try It");
-    const fenceRe = /^ {0,3}```(openghost-interactive)[ \t]*\n([\s\S]*?)^ {0,3}```[ \t]*$/gm;
+    const fenceRe = /^ {0,3}```(chalk-interactive)[ \t]*\n([\s\S]*?)^ {0,3}```[ \t]*$/gm;
     const matches = [...tryItSection.matchAll(fenceRe)];
-    assert.ok(matches.length >= 1, "Expected at least one openghost-interactive fenced block inside ## Try It");
+    assert.ok(matches.length >= 1, "Expected at least one chalk-interactive fenced block inside ## Try It");
 
     for (const match of matches) {
       const body = match[2] ?? "";
@@ -582,7 +631,7 @@ describe("README.md showcase and accuracy contract", () => {
       assert.equal(
         parsed.ok,
         true,
-        `Expected README openghost-interactive example to parse cleanly: ${parsed.ok ? "" : parsed.error}`,
+        `Expected README chalk-interactive example to parse cleanly: ${parsed.ok ? "" : parsed.error}`,
       );
       const defaults = getDefaultParamValues(parsed.value);
       const statesToCheck = [

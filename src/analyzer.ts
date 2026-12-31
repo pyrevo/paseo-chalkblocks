@@ -3,7 +3,7 @@ import type {
   CapabilityStatus,
   ConflictFinding,
   CoverageReport,
-  OpenGhostCapabilityId,
+  VisualCapabilityId,
   PluginCatalog,
   PluginEntry,
   PresetProfile,
@@ -58,8 +58,8 @@ export function evaluateCoverage(catalog: PluginCatalog, profileId: string): Cov
   let fullCount = 0;
   let partialCount = 0;
   let gapCount = 0;
-  const gaps: OpenGhostCapabilityId[] = [];
-  const highPriorityGaps: OpenGhostCapabilityId[] = [];
+  const gaps: VisualCapabilityId[] = [];
+  const highPriorityGaps: VisualCapabilityId[] = [];
 
   for (const cap of catalog.capabilities) {
     const coveredBy: string[] = [];

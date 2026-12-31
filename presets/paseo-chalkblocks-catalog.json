@@ -42,7 +42,7 @@
       "id": "step-by-step-code-viz",
       "label": "Step-by-step code and memory viz",
       "priority": "high",
-      "description": "OpenGhost-style line-by-line execution walkthrough showing variables, loops, stack frames, and heap pointers."
+      "description": "Line-by-line execution walkthrough showing variables, loops, stack frames, and heap pointers."
     },
     {
       "id": "image-region-annotation",

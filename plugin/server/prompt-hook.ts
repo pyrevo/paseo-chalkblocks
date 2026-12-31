@@ -1,5 +1,5 @@
 import type { PluginHookPayload, PluginHookResult } from "@getpaseo/plugin/server";
-import { OPENGHOST_SYSTEM_PROMPT } from "../shared/prompt.ts";
+import { CHALKBLOCKS_SYSTEM_PROMPT } from "../shared/prompt.ts";
 
 export async function handleAgentOpenBefore({
   request,
@@ -10,18 +10,18 @@ export async function handleAgentOpenBefore({
 
   if (!request.capabilities.appendSystemPrompt) {
     console.log(
-      `[paseo-openghost] Provider "${request.provider}" does not support appendSystemPrompt; skipping visual block instructions.`,
+      `[paseo-chalkblocks] Provider "${request.provider}" does not support appendSystemPrompt; skipping visual block instructions.`,
     );
     return undefined;
   }
 
   const existing = request.appendSystemPrompt ?? [];
-  if (existing.includes(OPENGHOST_SYSTEM_PROMPT)) {
+  if (existing.includes(CHALKBLOCKS_SYSTEM_PROMPT)) {
     return undefined;
   }
 
   return {
     ...request,
-    appendSystemPrompt: [...existing, OPENGHOST_SYSTEM_PROMPT],
+    appendSystemPrompt: [...existing, CHALKBLOCKS_SYSTEM_PROMPT],
   };
 }
