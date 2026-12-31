@@ -72,13 +72,15 @@ describe("handleAgentOpenBefore", () => {
     assert.equal(result, undefined);
   });
 
-  it("documents all 5 blocks, multi-series charts, deltaTone, and proactive guidance", () => {
+  it("documents all 6 blocks, multi-series charts, deltaTone, and proactive guidance", () => {
     for (const token of [
       "openghost-flow",
       "openghost-chart",
       "openghost-table",
       "openghost-trace",
       "openghost-explain",
+      "openghost-interactive",
+      "og-sim",
       "series",
       "deltaTone",
       "histogram",

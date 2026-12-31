@@ -173,7 +173,7 @@ describe("server contribution contract", () => {
 });
 
 describe("plugin TypeScript typecheck and CI workflow", () => {
-  it("registers all 5 OpenGhost block renderers in index.client.tsx", () => {
+  it("registers all 6 OpenGhost block renderers in index.client.tsx", () => {
     const clientEntry = readFileSync(resolve(PLUGIN_DIR, "index.client.tsx"), "utf8");
     for (const id of [
       "openghost-flow",
@@ -181,6 +181,7 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
       "openghost-table",
       "openghost-trace",
       "openghost-explain",
+      "openghost-interactive",
       "openghost-json-fallback",
     ]) {
       assert.ok(
@@ -352,7 +353,11 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       "client/lib/math-format.ts",
       "client/components/ExplainBlock.tsx",
       "server/prompt-hook.ts",
+      "shared/interactive.ts",
       "shared/prompt.ts",
+      "client/lib/expr-eval.ts",
+      "client/lib/interactive-engine.ts",
+      "client/components/InteractiveBlock.tsx",
       ...(manifest.media ?? []),
     ]) {
       assert.ok(paths.has(required), `Expected tarball to contain "${required}"`);
