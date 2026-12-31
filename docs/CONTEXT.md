@@ -393,14 +393,31 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Release `v0.3.0` — Scope Freeze & Release Prep
+
+- **Date**: 2027-01-01
+- **Issue**: [#24](https://github.com/pyrevo/paseo-chalkblocks/issues/24) (remains open until `v0.3.0` tag and registry submission)
+- **Branch**: `release/v0.3.0`
+
+### Decisions & Rationale
+
+1. **Repo rename completed (Step 3)**  
+   *Why*: Renamed `pyrevo/paseo-openghost` → `pyrevo/paseo-chalkblocks` (HTTP 301 redirects confirmed, local `origin` updated, historical issue/PR URLs preserved).
+2. **Bump `0.2.0` → `0.3.0` and add `CHANGELOG.md` + `CONTRIBUTING.md`**  
+   *Why*: Scope is frozen with Cycle 7 live curves/threshold badges, monochrome accent fallback, and the Paseo Chalkblocks rename + 7-slide media pack. `docs/PUBLISHING.md` and `README.md` now align with `v0.3.0`.
+3. **Tighten `CHALKBLOCKS_SYSTEM_PROMPT` against live `{{x}}` and `xVar` collision errors**  
+   *Why*: During manual testing, DeepSeek emitted `x` as both a slider parameter and `plot.xVar` and wrapped `{{x}}` inside `expression`/`value`/`markerX`. Added explicit prompt wording (bare param names in expressions; `{{param}}` only in `formula`; `xVar` distinct from params) with zero schema change.
+
+---
+
 ## Domain Glossary
 
-- **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
+- **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
 - **Capability Coverage**: Per-capability status for a profile—`full` (at least one plugin delivers it completely), `partial` (contributed incompletely, weighted `0.5` in percentage), or `gap` (uncovered).
 - **Conflict Rule**: A machine-checked constraint between 2 or more plugins marked `error` (mutually exclusive, blocks install plans by default) or `warning` (overlapping behavior surfaced during planning).
 - **Profile**: A named, reproducible subset of catalog plugins tailored to a specific workflow (`recommended-ds-chat`, `inline-genui-chat`, `minimal-inline-chat`).
 - **Dry-Run Install Plan**: Shell-safe `paseo plugin add`, verify (`paseo plugin ls`), and rollback (`paseo plugin remove`) commands plus prerequisites generated without modifying the user's live daemon.
-- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-openghost` (`openghost-flow`, `openghost-chart`, `openghost-table`, `openghost-trace`, `openghost-explain`, or `openghost-interactive`).
+- **Visual Block**: A fenced JSON code block rendered interactively in chat by `paseo-chalkblocks` (`chalk-flow`, `chalk-chart`, `chalk-table`, `chalk-trace`, `chalk-explain`, or `chalk-interactive`, with permanent `openghost-*` and `og-*` aliases).
 - **Interactive Sandbox (`openghost-interactive` / `og-sim`)**: An explorable in-chat widget combining sliders/steppers, preset pills, dynamic comparison bars, and live-evaluated math formulas.
 - **Safe Expression Evaluator**: A bounded recursive-descent arithmetic parser (`expr-eval.ts`) that validates variables/arity and evaluates formulas with zero `eval()`, `new Function()`, or external runtime dependencies.
 - **Streaming Fence (`closed`)**: Boolean passed by Paseo to `addCodeBlockRenderer`; `false` while the closing fence line has not arrived yet, preventing flicker or parse errors during streaming.
