@@ -323,6 +323,28 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #22 — Registry Approval Landed (`v0.2.0`)
+
+- **Date**: 2026-12-31
+- **Issue**: [#22](https://github.com/pyrevo/paseo-openghost/issues/22)
+- **Branch**: `docs/issue-22-registry-approved`
+
+### Decisions & Rationale
+
+1. **Make `paseo plugin add pyrevo/paseo-openghost` the primary install command**  
+   *Why*: [`getpaseo/plugins#8395`](https://github.com/getpaseo/plugins/pull/8395) merged on `2026-12-31` with `v0.2.0` (`5dff47ca4f4ecee91f05b4f3f76da0753c33e6a9`) approved and pinned in the official Paseo plugin registry. Pinned GitHub (`--ref v0.2.0`), `--ref main`, and local checkout commands remain below it as alternatives.
+2. **Link the verified live registry listing in the `README.md` header**  
+   *Why*: Verified `https://paseo.sh/plugins/pyrevo/paseo-openghost` returns `HTTP/2 200` and renders **Paseo OpenGhost**.
+3. **Remove pending-review claims from active docs without rewriting dated diary history**  
+   *Why*: Cleared stale `"currently reviewing v0.1.0"` wording in `README.md` and `docs/PUBLISHING.md` (locked by contract tests in `tests/integration/plugin-contract.test.ts`), while preserving dated historical entries in `docs/CONTEXT.md`.
+
+### Adversarial Review Outcomes (Issue #22)
+
+- Added a concise note above the `## Try It` example clarifying that live `plot` curves and `thresholds` badges are on `main` (shipping in `v0.3.0`), while registry `v0.2.0` renders sliders, bars, presets, and live formula.
+- Tightened `tests/integration/plugin-contract.test.ts` to verify full install command ordering (`registry add` → pinned tag → `main` → local checkout), `approved` status and registry URL inside `## Install`, and replaced overly broad `will be updated to` with targeted pending-review phrases (`pending review`, `awaiting review`, `in review`).
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

@@ -54,8 +54,8 @@ Before opening the registry submission issue:
    git tag -a v0.2.0 -m "Release v0.2.0: openghost-interactive and showcase media"
    git push origin v0.2.0
    ```
-3. **Open a submission issue** in [`getpaseo/plugins`](https://github.com/getpaseo/plugins) (or submit a manual ref update after the initial `v0.1.0` review in [`getpaseo/plugins#8394`](https://github.com/getpaseo/plugins/issues/8394) / PR [`#8395`](https://github.com/getpaseo/plugins/pull/8395) merges):
+3. **Open a submission issue** in [`getpaseo/plugins`](https://github.com/getpaseo/plugins) (or submit a manual ref update for future releases; `v0.2.0` is already approved and merged via [`getpaseo/plugins#8395`](https://github.com/getpaseo/plugins/pull/8395), live at [paseo.sh/plugins/pyrevo/paseo-openghost](https://paseo.sh/plugins/pyrevo/paseo-openghost)):
    - Issue title: `Paseo OpenGhost`
    - Source: `https://github.com/pyrevo/paseo-openghost/tree/v0.2.0/plugin` (pinned to the release tag; or your published npm package name)
    - Select the relevant categories and submit.
-4. Wait for the automated review PR and address any `REVIEW.md` feedback. Once merged, users can install the reviewed listing via `paseo plugin add <owner>/<slug>`.
+4. Wait for the automated review PR and address any `REVIEW.md` feedback. Once merged, users can install the reviewed listing via `paseo plugin add pyrevo/paseo-openghost`.

@@ -4,7 +4,7 @@ A community [Paseo](https://paseo.sh) plugin (`plugin/`) by [`pyrevo`](https://g
 
 ![Paseo OpenGhost](plugin/assets/slide-hero.png)
 
-[Watch the 15-second promo video](plugin/assets/paseo-openghost-promo-15s.mp4) · [Browse all showcase assets](plugin/assets/)
+[Install from the Paseo Registry](https://paseo.sh/plugins/pyrevo/paseo-openghost) · [Watch the 15-second promo video](plugin/assets/paseo-openghost-promo-15s.mp4) · [Browse all showcase assets](plugin/assets/)
 
 ## Visual Renderers
 
@@ -29,12 +29,15 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 
 **Requires Paseo `>= 0.23.2` on both the daemon and app.**
 
-> **Version note (`v0.2.0` vs `v0.1.0`)**: Release `v0.2.0` ships the full six-renderer build (including `openghost-interactive` / `og-sim` and the updated showcase media). The initial registry submission ([`getpaseo/plugins#8394`](https://github.com/getpaseo/plugins/issues/8394) / PR [`#8395`](https://github.com/getpaseo/plugins/pull/8395)) is currently reviewing `v0.1.0` and will be updated to `v0.2.0` after initial review.
+> **Registry**: `v0.2.0` is approved and pinned in the official [Paseo plugin registry](https://paseo.sh/plugins/pyrevo/paseo-openghost) ([`getpaseo/plugins#8395`](https://github.com/getpaseo/plugins/pull/8395)). It ships all six renderers (including `openghost-interactive` / `og-sim`) and the showcase media pack.
 
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
-2. Install from GitHub or from a local checkout:
+2. Install from the Paseo plugin registry (recommended) or from GitHub / a local checkout:
    ```bash
-   # Recommended pinned six-renderer release (includes openghost-interactive)
+   # Recommended: official Paseo plugin registry (pinned to v0.2.0)
+   paseo plugin add pyrevo/paseo-openghost
+
+   # Alternative: GitHub monorepo pinned to v0.2.0
    paseo plugin install github:pyrevo/paseo-openghost:plugin --ref v0.2.0
 
    # Or track latest changes on main
@@ -66,6 +69,8 @@ plus a compact openghost-flow showing the training pipeline. Do not edit any fil
 ```
 
 ### Or paste a minimal fenced block
+
+> *Note: live `plot` curves and `thresholds` badges are on `main` (shipping in `v0.3.0`). Installing `v0.2.0` from the registry renders the sliders, bars, presets, and live formula.*
 
 ```openghost-interactive
 {

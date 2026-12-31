@@ -482,34 +482,58 @@ describe("README.md showcase and accuracy contract", () => {
       /\[[^\]]+\]\(plugin\/assets\/paseo-openghost-promo-15s\.mp4\)/,
       "Expected README.md hero area to link plugin/assets/paseo-openghost-promo-15s.mp4 via Markdown link",
     );
+    assert.match(
+      heroArea,
+      /\[[^\]]+\]\(https:\/\/paseo\.sh\/plugins\/pyrevo\/paseo-openghost\)/,
+      "Expected README.md hero area to link the live Paseo registry listing",
+    );
     assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/slide-hero.png")));
     assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/paseo-openghost-promo-15s.mp4")));
   });
 
-  it("documents Paseo >= 0.23.2 (daemon and app) and aligns release tag install with plugin/package.json", () => {
+  it("leads Install with registry add, cites approved PR #8395, and removes pending-review wording", () => {
+    const readme = readReadme();
+    const publishing = readFileSync(resolve(ROOT_DIR, "docs/PUBLISHING.md"), "utf8");
     const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
       version: string;
     };
     const tag = `v${pkg.version}`;
-    const installSection = extractSection(readReadme(), "## Install");
+    const installSection = extractSection(readme, "## Install");
     assert.match(installSection, />=\s*0\.23\.2/, "Install section must state Paseo >= 0.23.2");
     assert.match(installSection, /\bdaemon\b/i, "Install section must mention daemon requirement");
     assert.match(installSection, /\bapp\b/i, "Install section must mention app requirement");
+
+    const registryCmd = "paseo plugin add pyrevo/paseo-openghost";
+    const githubTagCmd = `paseo plugin install github:pyrevo/paseo-openghost:plugin --ref ${tag}`;
+    const githubMainCmd = "paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main";
+    const localCmd = 'paseo plugin install "$(pwd)/plugin"';
+    const registryIdx = installSection.indexOf(registryCmd);
+    const githubTagIdx = installSection.indexOf(githubTagCmd);
+    const githubMainIdx = installSection.indexOf(githubMainCmd);
+    const localIdx = installSection.indexOf(localCmd);
+    assert.ok(registryIdx >= 0, `Install section must lead with "${registryCmd}"`);
+    assert.ok(githubTagIdx >= 0, `Install section must keep pinned "${githubTagCmd}" as an alternative`);
+    assert.ok(githubMainIdx >= 0, `Install section must keep "${githubMainCmd}" as an alternative`);
+    assert.ok(localIdx >= 0, `Install section must keep "${localCmd}" as an alternative`);
     assert.ok(
-      installSection.includes(`paseo plugin install github:pyrevo/paseo-openghost:plugin --ref ${tag}`),
-      `Install section must document GitHub install command with --ref ${tag}`,
+      registryIdx < githubTagIdx && githubTagIdx < githubMainIdx && githubMainIdx < localIdx,
+      "Install commands must be ordered: registry add -> pinned tag -> main -> local checkout",
     );
+    assert.match(installSection, /getpaseo\/plugins#8395/, "Install section must reference merged PR getpaseo/plugins#8395");
+    assert.match(installSection, /approved/i, "Install section must note approved registry status");
     assert.match(
       installSection,
-      /paseo plugin install github:pyrevo\/paseo-openghost:plugin --ref main/,
-      "Install section must document GitHub install command with --ref main",
+      /https:\/\/paseo\.sh\/plugins\/pyrevo\/paseo-openghost/,
+      "Install section must link the live Paseo registry listing",
     );
-    assert.match(installSection, /getpaseo\/plugins#8394/, "Install section must reference getpaseo/plugins#8394");
     assert.equal(
       /--ref v0\.1\.0\b/.test(installSection),
       false,
       "Install section must not recommend stale --ref v0.1.0",
     );
+    const staleReviewRe = /currently reviewing|is still reviewing|\bunder review\b|\bpending review\b|\bawaiting review\b|\bin review\b|currently reviewing `v0\.1\.0`/i;
+    assert.equal(staleReviewRe.test(readme), false, "README.md must not claim registry submission is still in review");
+    assert.equal(staleReviewRe.test(publishing), false, "docs/PUBLISHING.md must not claim registry submission is still in review");
   });
 
   it("lists all 6 renderers and aliases in Visual Renderers without stale five-renderer wording", () => {
