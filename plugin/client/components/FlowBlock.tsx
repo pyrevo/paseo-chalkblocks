@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { FlowEmphasis } from "../../shared/flow.ts";
 import { parseFlowBlock, resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
+import { resolveVisualAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
@@ -12,7 +13,7 @@ function resolveBorderColor(
 ): string {
   switch (emphasis) {
     case "accent":
-      return theme.colors.accent;
+      return resolveVisualAccent(theme).accent;
     case "success":
       return theme.colors.statusSuccess;
     case "warning":

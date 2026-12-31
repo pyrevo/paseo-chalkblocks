@@ -118,6 +118,18 @@ describe("paseo runtime boundary and cross-platform audit", () => {
       );
     }
   });
+
+  it("routes all component accent colors through theme-colors.ts instead of raw theme.colors.accent", () => {
+    const componentFiles = collectFiles(resolve(PLUGIN_DIR, "client/components"));
+    for (const file of componentFiles) {
+      const content = readFileSync(file, "utf8");
+      assert.equal(
+        /theme\.colors\.accent(?:Foreground)?\b/.test(content),
+        false,
+        `Direct theme.colors.accent usage detected in ${file}; use resolveVisualAccent/resolveSeriesColor instead`,
+      );
+    }
+  });
 });
 
 describe("server contribution contract", () => {
@@ -410,6 +422,7 @@ describe("paseo-openghost publishing readiness", () => {
       "shared/prompt.ts",
       "client/lib/expr-eval.ts",
       "client/lib/interactive-engine.ts",
+      "client/lib/theme-colors.ts",
       "client/components/InteractiveBlock.tsx",
       ...(manifest.media ?? []),
     ]) {

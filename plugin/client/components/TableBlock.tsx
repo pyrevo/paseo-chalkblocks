@@ -11,6 +11,7 @@ import {
   sortRows,
   type SortDirection,
 } from "../lib/table-engine.ts";
+import { resolveVisualAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
@@ -85,6 +86,7 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const colWidth = layout.compact ? 110 : 140;
+  const accent = resolveVisualAccent(theme).accent;
   const selectedRow =
     selectedRowId !== null ? spec.rows[selectedRowId] : undefined;
 
@@ -158,7 +160,7 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                   >
                     <Text
                       style={{
-                        color: active ? theme.colors.accent : theme.colors.foreground,
+                        color: active ? accent : theme.colors.foreground,
                         fontSize: fontSm,
                         fontWeight: "600",
                         textAlign: col.align ?? "left",
@@ -243,7 +245,7 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
               gap: 4,
             }}
           >
-            <Text style={{ color: theme.colors.accent, fontSize: fontSm, fontWeight: "600" }}>
+            <Text style={{ color: accent, fontSize: fontSm, fontWeight: "600" }}>
               Row detail
             </Text>
             {spec.columns.map((col) => {

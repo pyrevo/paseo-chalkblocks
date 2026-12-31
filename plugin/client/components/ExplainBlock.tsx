@@ -4,6 +4,7 @@ import { Platform, ScrollView, Text, View } from "react-native";
 import { parseExplainBlock } from "../lib/explain-model.ts";
 import { resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
 import { formatMathExpression, hasCombiningDiacritic } from "../lib/math-format.ts";
+import { resolveVisualAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
@@ -54,6 +55,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
+  const accent = resolveVisualAccent(theme).accent;
   const fontCodeXs = clampFontSize((theme.fontSize?.code ?? 12) - 1);
   const flow = spec.flow;
   const verticalFlow = layout.compact;
@@ -79,7 +81,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
             borderRadius: 8,
             backgroundColor: highlighted ? theme.colors.surface2 : theme.colors.surface1,
             borderWidth: 1,
-            borderColor: highlighted ? theme.colors.accent : theme.colors.border,
+            borderColor: highlighted ? accent : theme.colors.border,
             alignItems: verticalFlow ? "flex-start" : "center",
           }}
         >
@@ -161,10 +163,10 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
               borderRadius: 6,
               backgroundColor: theme.colors.surface0,
               borderLeftWidth: 3,
-              borderLeftColor: theme.colors.accent,
+              borderLeftColor: accent,
             }}
           >
-            <Text style={{ color: theme.colors.accent, fontSize: fontXs, fontWeight: "600", marginBottom: 2 }}>
+            <Text style={{ color: accent, fontSize: fontXs, fontWeight: "600", marginBottom: 2 }}>
               INTUITION
             </Text>
             <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>
@@ -217,7 +219,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                           >
                             <Text
                               style={{
-                                color: theme.colors.accent,
+                                color: accent,
                                 fontFamily: resolveMathFontFamily(formattedSymbol),
                                 fontWeight: "600",
                               }}

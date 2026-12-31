@@ -1,7 +1,7 @@
 import type { PluginCodeBlockRenderInput } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import type { ChartSpec, DeltaTone, SeriesColor } from "../../shared/chart.ts";
+import type { ChartSpec, DeltaTone } from "../../shared/chart.ts";
 import {
   computeBarLayout,
   computeHeatmapLayout,
@@ -11,6 +11,7 @@ import {
   parseChartBlock,
   resolveDeltaTone,
 } from "../lib/chart-math.ts";
+import { pickReadableTextColor, resolveSeriesColor, resolveVisualAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
@@ -23,24 +24,6 @@ function resolveDeltaColor(
   if (tone === "negative") return theme.colors.statusDanger;
   if (tone === "positive") return theme.colors.statusSuccess;
   return theme.colors.foregroundMuted;
-}
-
-function resolveSeriesColor(
-  color: SeriesColor,
-  theme: PluginCodeBlockRenderInput["theme"],
-): string {
-  switch (color) {
-    case "accent":
-      return theme.colors.accent;
-    case "warning":
-      return theme.colors.statusWarning;
-    case "success":
-      return theme.colors.statusSuccess;
-    case "danger":
-      return theme.colors.statusDanger;
-    case "muted":
-      return theme.colors.foregroundMuted;
-  }
 }
 
 function MetricGrid({
@@ -117,12 +100,13 @@ function BarView({
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const hasNegative = layout.min < 0;
+  const accent = resolveVisualAccent(theme).accent;
 
   return (
     <View style={{ gap: 6 }}>
       {layout.bars.map((bar) => {
         const selected = selectedIndex === bar.index;
-        const barColor = bar.isNegative ? theme.colors.statusDanger : theme.colors.accent;
+        const barColor = bar.isNegative ? theme.colors.statusDanger : accent;
         const widthPercent = `${Math.max(bar.ratio === 0 ? 0 : 2, Math.round(bar.ratio * 100))}%` as const;
         return (
           <Pressable
@@ -209,6 +193,7 @@ function HistogramView({
   const shouldScroll = layout.bars.length > 6;
   const minBinWidth = compact ? 42 : 48;
   const selectedBar = selectedIndex !== null ? layout.bars[selectedIndex] : undefined;
+  const accent = resolveVisualAccent(theme).accent;
 
   const chartBody = (
     <View style={{ gap: 4 }}>
@@ -230,7 +215,7 @@ function HistogramView({
             ? theme.colors.statusWarning
             : bar.isNegative
               ? theme.colors.statusDanger
-              : theme.colors.accent;
+              : accent;
           return (
             <Pressable
               key={`bin-${bar.index}-${bar.label}`}
@@ -334,6 +319,7 @@ function HeatmapView({
   const fontXs = clampFontSize(fontSm - 1);
   const labelWidth = compact ? 64 : 96;
   const cellWidth = compact ? 52 : 76;
+  const visualAccent = resolveVisualAccent(theme);
 
   let selectedCell: { rowLabel: string; colLabel: string; value: number } | undefined;
   if (selectedKey) {
@@ -387,14 +373,20 @@ function HeatmapView({
                 const key = `${cell.rowIndex}::${cell.colIndex}`;
                 const selected = selectedKey === key;
                 const isDanger = layout.isDiverging && cell.isNegative;
-                const baseColor = isDanger ? theme.colors.statusDanger : theme.colors.accent;
+                const baseColor = isDanger ? theme.colors.statusDanger : visualAccent.accent;
                 // Cap danger overlay opacity because PluginTheme has no dangerForeground token.
                 const maxOpacity = isDanger ? 0.42 : 0.85;
                 const bgOpacity = Math.max(0.08, Math.min(maxOpacity, cell.intensity * maxOpacity));
-                const textColor =
-                  !isDanger && cell.intensity >= 0.55
-                    ? theme.colors.accentForeground
-                    : theme.colors.foreground;
+                const textColor = isDanger
+                  ? theme.colors.foreground
+                  : pickReadableTextColor(
+                      theme.colors.surface1,
+                      baseColor,
+                      bgOpacity,
+                      theme.colors.foreground,
+                      visualAccent.accentForeground,
+                      cell.intensity >= 0.55 ? visualAccent.accentForeground : theme.colors.foreground,
+                    );
                 return (
                   <Pressable
                     key={key}

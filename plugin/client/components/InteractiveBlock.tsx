@@ -8,12 +8,7 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
-import type { SeriesColor } from "../../shared/chart.ts";
-import type {
-  InteractiveParam,
-  InteractiveSpec,
-  ThresholdTone,
-} from "../../shared/interactive.ts";
+import type { InteractiveParam, InteractiveSpec } from "../../shared/interactive.ts";
 import { formatNumber, normalizeAxis } from "../lib/chart-math.ts";
 import {
   compileInteractivePlot,
@@ -27,47 +22,16 @@ import {
   snapParamValue,
 } from "../lib/interactive-engine.ts";
 import { hasCombiningDiacritic } from "../lib/math-format.ts";
+import {
+  resolveSeriesColor,
+  resolveThresholdColor,
+  resolveVisualAccent,
+} from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
 const THUMB_SIZE = 18;
 const TRACK_HEIGHT = 6;
-
-function resolveColor(
-  color: SeriesColor,
-  theme: PluginCodeBlockRenderInput["theme"],
-): string {
-  switch (color) {
-    case "accent":
-      return theme.colors.accent;
-    case "warning":
-      return theme.colors.statusWarning;
-    case "success":
-      return theme.colors.statusSuccess;
-    case "danger":
-      return theme.colors.statusDanger;
-    case "muted":
-      return theme.colors.foregroundMuted;
-  }
-}
-
-function resolveThresholdColor(
-  tone: ThresholdTone,
-  theme: PluginCodeBlockRenderInput["theme"],
-): string {
-  switch (tone) {
-    case "accent":
-      return theme.colors.accent;
-    case "success":
-      return theme.colors.statusSuccess;
-    case "warning":
-      return theme.colors.statusWarning;
-    case "danger":
-      return theme.colors.statusDanger;
-    case "neutral":
-      return theme.colors.foregroundMuted;
-  }
-}
 
 function InteractivePlotView({
   spec,
@@ -135,7 +99,7 @@ function InteractivePlotView({
                   width: 12,
                   height: 2,
                   borderRadius: 1,
-                  backgroundColor: resolveColor(curve.color, theme),
+                  backgroundColor: resolveSeriesColor(curve.color, theme),
                 }}
               />
               <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>{curve.name}</Text>
@@ -203,7 +167,7 @@ function InteractivePlotView({
           style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden" }}
         >
           {plot.curves.map((curve, cIdx) => {
-            const color = resolveColor(curve.color, theme);
+            const color = resolveSeriesColor(curve.color, theme);
             return (
               <View
                 key={`icurve-${cIdx}-${curve.name}`}
@@ -254,7 +218,7 @@ function InteractivePlotView({
                     width: 8,
                     height: 8,
                     borderRadius: 4,
-                    backgroundColor: resolveColor(pt.color, theme),
+                    backgroundColor: resolveSeriesColor(pt.color, theme),
                     borderWidth: 1.5,
                     borderColor: theme.colors.surface0,
                   }}
@@ -357,6 +321,7 @@ function ParamSlider({
   const fontXs = clampFontSize(fontSm - 1);
   const step = resolveParamStep(param);
   const ratio = paramValueToRatio(value, param);
+  const accent = resolveVisualAccent(theme).accent;
   const atMin = value <= param.min;
   const atMax = value >= param.max;
   const thumbLeft =
@@ -383,7 +348,7 @@ function ParamSlider({
         </Text>
         <Text
           style={{
-            color: theme.colors.accent,
+            color: accent,
             fontSize: fontSm,
             fontWeight: "600",
             fontFamily: MONO_FONT,
@@ -456,7 +421,7 @@ function ParamSlider({
               style={{
                 width: `${Math.round(ratio * 1000) / 10}%`,
                 height: "100%",
-                backgroundColor: theme.colors.accent,
+                backgroundColor: accent,
               }}
             />
           </View>
@@ -471,7 +436,7 @@ function ParamSlider({
                 borderRadius: THUMB_SIZE / 2,
                 backgroundColor: theme.colors.surface0,
                 borderWidth: 2,
-                borderColor: theme.colors.accent,
+                borderColor: accent,
               }}
             />
           ) : null}
@@ -529,6 +494,7 @@ function InteractiveContent({
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
+  const accent = resolveVisualAccent(theme).accent;
 
   const hasNegativeBar = computed.bars.some((b) => b.isNegative);
   const isModified = spec.params.some(
@@ -586,7 +552,7 @@ function InteractiveContent({
                             ? { right: "50%", borderTopLeftRadius: 7, borderBottomLeftRadius: 7 }
                             : { left: "50%", borderTopRightRadius: 7, borderBottomRightRadius: 7 }),
                           width: `${halfWidthPct}%`,
-                          backgroundColor: resolveColor(bar.color, theme),
+                          backgroundColor: resolveSeriesColor(bar.color, theme),
                         }}
                       />
                       <View
@@ -607,7 +573,7 @@ function InteractiveContent({
                         width: `${fullWidthPct}%`,
                         height: "100%",
                         borderRadius: 7,
-                        backgroundColor: resolveColor(bar.color, theme),
+                        backgroundColor: resolveSeriesColor(bar.color, theme),
                       }}
                     />
                   )}
@@ -658,13 +624,13 @@ function InteractiveContent({
                   paddingVertical: 5,
                   borderRadius: 999,
                   borderWidth: 1,
-                  borderColor: selected ? theme.colors.accent : theme.colors.border,
+                  borderColor: selected ? accent : theme.colors.border,
                   backgroundColor: selected ? theme.colors.surface2 : theme.colors.surface1,
                 }}
               >
                 <Text
                   style={{
-                    color: selected ? theme.colors.accent : theme.colors.foregroundMuted,
+                    color: selected ? accent : theme.colors.foregroundMuted,
                     fontSize: fontXs,
                     fontWeight: "600",
                   }}
@@ -711,7 +677,7 @@ function InteractiveContent({
           const isUndefined = output.value === null;
           const resultColor = isUndefined
             ? theme.colors.statusWarning
-            : resolveColor(output.color, theme);
+            : resolveSeriesColor(output.color, theme);
           const badgeColor = output.threshold
             ? resolveThresholdColor(output.threshold.tone, theme)
             : null;
