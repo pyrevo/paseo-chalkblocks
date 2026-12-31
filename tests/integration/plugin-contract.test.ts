@@ -230,8 +230,11 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
   });
 });
 
-describe("paseo-openghost publishing readiness (v0.1.0)", () => {
-  it("has publishable plugin/package.json metadata synced with plugin/package-lock.json", () => {
+describe("paseo-openghost publishing readiness", () => {
+  it("has publishable plugin/package.json metadata synced with root package.json and plugin/package-lock.json", () => {
+    const rootPkg = JSON.parse(readFileSync(resolve(ROOT_DIR, "package.json"), "utf8")) as {
+      version: string;
+    };
     const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
       name: string;
       private?: boolean;
@@ -252,6 +255,7 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
 
     assert.notEqual(pkg.private, true);
     assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(rootPkg.version, pkg.version);
     assert.equal(pkg.license, "MIT");
     assert.ok(pkg.description && pkg.description.length > 0);
     assert.ok(pkg.author && pkg.author.length > 0);
@@ -278,6 +282,39 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
     assert.equal(lock.version, pkg.version);
     assert.equal(lock.packages[""]?.version, pkg.version);
     assert.equal(lock.packages[""]?.license, pkg.license);
+  });
+
+  it("keeps docs/PUBLISHING.md aligned with the current plugin package version", () => {
+    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
+      version: string;
+    };
+    const publishing = readFileSync(resolve(ROOT_DIR, "docs/PUBLISHING.md"), "utf8");
+    const tag = `v${pkg.version}`;
+    for (const expected of [
+      `# Publishing \`paseo-openghost\` (\`${tag}\`)`,
+      `paseo plugin install github:pyrevo/paseo-openghost:plugin --ref ${tag}`,
+      `version: "${pkg.version}"`,
+      `git tag -a ${tag}`,
+      `git push origin ${tag}`,
+      `https://github.com/pyrevo/paseo-openghost/tree/${tag}/plugin`,
+    ]) {
+      assert.ok(
+        publishing.includes(expected),
+        `Expected docs/PUBLISHING.md to contain "${expected}"`,
+      );
+    }
+    for (const stale of [
+      /--ref v0\.1\.0\b/,
+      /tree\/v0\.1\.0\/plugin/,
+      /version:\s*"0\.1\.0"/,
+      /git tag(?:\s+-a)?\s+v0\.1\.0\b/,
+    ]) {
+      assert.equal(
+        stale.test(publishing),
+        false,
+        `Expected docs/PUBLISHING.md not to contain stale v0.1.0 instruction matching ${String(stale)}`,
+      );
+    }
   });
 
   it("includes plugin/LICENSE matching root LICENSE verbatim", () => {
@@ -448,22 +485,30 @@ describe("README.md showcase and accuracy contract", () => {
     assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/paseo-openghost-promo-15s.mp4")));
   });
 
-  it("documents Paseo >= 0.23.2 (daemon and app) and resolves v0.1.0 vs main in Install section", () => {
+  it("documents Paseo >= 0.23.2 (daemon and app) and aligns release tag install with plugin/package.json", () => {
+    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
+      version: string;
+    };
+    const tag = `v${pkg.version}`;
     const installSection = extractSection(readReadme(), "## Install");
     assert.match(installSection, />=\s*0\.23\.2/, "Install section must state Paseo >= 0.23.2");
     assert.match(installSection, /\bdaemon\b/i, "Install section must mention daemon requirement");
     assert.match(installSection, /\bapp\b/i, "Install section must mention app requirement");
+    assert.ok(
+      installSection.includes(`paseo plugin install github:pyrevo/paseo-openghost:plugin --ref ${tag}`),
+      `Install section must document GitHub install command with --ref ${tag}`,
+    );
     assert.match(
       installSection,
       /paseo plugin install github:pyrevo\/paseo-openghost:plugin --ref main/,
       "Install section must document GitHub install command with --ref main",
     );
-    assert.match(
-      installSection,
-      /paseo plugin install github:pyrevo\/paseo-openghost:plugin --ref v0\.1\.0/,
-      "Install section must document GitHub install command with --ref v0.1.0",
-    );
     assert.match(installSection, /getpaseo\/plugins#8394/, "Install section must reference getpaseo/plugins#8394");
+    assert.equal(
+      /--ref v0\.1\.0\b/.test(installSection),
+      false,
+      "Install section must not recommend stale --ref v0.1.0",
+    );
   });
 
   it("lists all 6 renderers and aliases in Visual Renderers without stale five-renderer wording", () => {

@@ -29,16 +29,16 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 
 **Requires Paseo `>= 0.23.2` on both the daemon and app.**
 
-> **Version note (`v0.1.0` vs `main`)**: Release tag `v0.1.0` (currently under review in [`getpaseo/plugins#8394`](https://github.com/getpaseo/plugins/issues/8394)) predates `openghost-interactive` (`og-sim`) and the updated showcase media. Use `--ref main` to install the full six-renderer build today, or `--ref v0.1.0` to match the current registry submission. The six-renderer build will be tagged in the next release (`v0.2.0`).
+> **Version note (`v0.2.0` vs `v0.1.0`)**: Release `v0.2.0` ships the full six-renderer build (including `openghost-interactive` / `og-sim` and the updated showcase media). The initial registry submission ([`getpaseo/plugins#8394`](https://github.com/getpaseo/plugins/issues/8394) / PR [`#8395`](https://github.com/getpaseo/plugins/pull/8395)) is currently reviewing `v0.1.0` and will be updated to `v0.2.0` after initial review.
 
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
 2. Install from GitHub or from a local checkout:
    ```bash
-   # Latest six-renderer build (includes openghost-interactive)
-   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main
+   # Recommended pinned six-renderer release (includes openghost-interactive)
+   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref v0.2.0
 
-   # Registry submission tag (matches getpaseo/plugins#8394)
-   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref v0.1.0
+   # Or track latest changes on main
+   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main
 
    # Or from a local checkout
    paseo plugin install "$(pwd)/plugin"
