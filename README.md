@@ -40,7 +40,7 @@ Registers five cross-platform React Native fenced code-block renderers inside ch
 
 ### Verify & CI
 
-GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm --prefix plugin ci`, `npm run typecheck:plugin`, `npm test`, and `npm run validate` on every PR and push to `main`.
+GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm --prefix plugin ci`, `npm run typecheck:plugin`, `npm test`, and `npm run validate` on every PR and push to `main`. A separate weekly/manual workflow (`.github/workflows/paseo-compat.yml`) tests against the latest `@getpaseo/plugin` on npm without blocking PR checks.
 
 ```bash
 npm test                  # Unit + integration tests (Cycle 1 harness + Cycles 2–5 plugin)
@@ -69,6 +69,7 @@ npm run plan        # Print dry-run install/verify/rollback commands for recomme
 ## Documentation & Data
 
 - [`plugin/OVERVIEW.md`](plugin/OVERVIEW.md) — Paseo plugin listing overview and capabilities/limits summary.
+- [`plugin/assets/`](plugin/assets/) — English desktop (dark) and mobile (light) showcase screenshots referenced in `plugin/paseo-plugin.json`.
 - [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Release checklist, GitHub monorepo install, optional npm publish, and `getpaseo/plugins` submission steps.
 - [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary (Cycles 1–5), architectural decisions, and domain glossary.
 - [`docs/PLUGIN_EVALUATION.md`](docs/PLUGIN_EVALUATION.md) — Cycle 1 community plugin comparison, mobile fallback policy, and conflict matrix.

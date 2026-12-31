@@ -7,23 +7,51 @@ const FiniteNumberSchema = z.number().finite();
 export const DeltaToneSchema = z.enum(["positive", "negative", "neutral"]);
 export const SeriesColorSchema = z.enum(["accent", "warning", "success", "danger", "muted"]);
 
-export const ChartDatumSchema = z.object({
-  label: z.string().min(1).max(120),
-  value: FiniteNumberSchema,
-  x: FiniteNumberSchema.optional(),
-  y: FiniteNumberSchema.optional(),
-  group: z.string().min(1).max(60).optional(),
-  delta: z.string().min(1).max(40).optional(),
-  deltaTone: DeltaToneSchema.optional(),
-  unit: z.string().max(24).optional(),
-});
+export const ChartDatumSchema = z
+  .object({
+    label: z.string().min(1).max(120),
+    value: FiniteNumberSchema.optional(),
+    x: FiniteNumberSchema.optional(),
+    y: FiniteNumberSchema.optional(),
+    group: z.string().min(1).max(60).optional(),
+    delta: z.string().min(1).max(40).optional(),
+    deltaTone: DeltaToneSchema.optional(),
+    unit: z.string().max(24).optional(),
+  })
+  .superRefine((datum, ctx) => {
+    if (datum.value === undefined && datum.y === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: 'Chart datum requires a finite numeric "value" or "y".',
+      });
+    }
+  })
+  .transform((datum) => ({
+    ...datum,
+    value: datum.value ?? (datum.y as number),
+  }));
 
-export const SeriesPointSchema = z.object({
-  label: z.string().min(1).max(120).optional(),
-  value: FiniteNumberSchema,
-  x: FiniteNumberSchema.optional(),
-  y: FiniteNumberSchema.optional(),
-});
+export const SeriesPointSchema = z
+  .object({
+    label: z.string().min(1).max(120).optional(),
+    value: FiniteNumberSchema.optional(),
+    x: FiniteNumberSchema.optional(),
+    y: FiniteNumberSchema.optional(),
+  })
+  .superRefine((pt, ctx) => {
+    if (pt.value === undefined && pt.y === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: 'Series point requires a finite numeric "value" or "y".',
+      });
+    }
+  })
+  .transform((pt) => ({
+    ...pt,
+    value: pt.value ?? (pt.y as number),
+  }));
 
 export const ChartSeriesSchema = z.object({
   name: z.string().min(1).max(60),

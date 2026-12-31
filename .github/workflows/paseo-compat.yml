@@ -1,0 +1,118 @@
+name: Paseo Compatibility
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  compat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: plugin/package-lock.json
+
+      - name: Resolve pinned vs latest @getpaseo/plugin
+        id: versions
+        run: |
+          set -o pipefail
+          PINNED="$(node -p "require('./plugin/package.json').devDependencies['@getpaseo/plugin']")"
+          RAW_LATEST="$(npm view @getpaseo/plugin version)"
+          LINE_COUNT="$(printf '%s\n' "$RAW_LATEST" | wc -l | tr -d '[:space:]')"
+          if [[ "$LINE_COUNT" != "1" ]]; then
+            echo "::error::Expected single-line npm version output for @getpaseo/plugin, got $LINE_COUNT lines: $RAW_LATEST"
+            exit 1
+          fi
+          LATEST="$(printf '%s' "$RAW_LATEST" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if ! [[ "$LATEST" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Unexpected npm version output for @getpaseo/plugin: $LATEST"
+            exit 1
+          fi
+          echo "pinned=$PINNED" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [[ "$LATEST" != "$PINNED" ]]; then
+            echo "has_update=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run typecheck and tests against latest @getpaseo/plugin
+        id: check
+        if: steps.versions.outputs.has_update == 'true'
+        continue-on-error: true
+        env:
+          LATEST: ${{ steps.versions.outputs.latest }}
+        run: |
+          set -o pipefail
+          {
+            npm --prefix plugin ci
+            npm --prefix plugin install --no-save --no-package-lock "@getpaseo/plugin@${LATEST}"
+            npm run typecheck:plugin
+            npm test
+          } 2>&1 | tee /tmp/paseo-compat.log
+
+      - name: Report compatibility failure
+        if: steps.versions.outputs.has_update == 'true' && steps.check.outcome == 'failure'
+        uses: actions/github-script@v7
+        env:
+          PINNED: ${{ steps.versions.outputs.pinned }}
+          LATEST: ${{ steps.versions.outputs.latest }}
+        with:
+          script: |
+            const fs = require("node:fs");
+            const pinned = process.env.PINNED;
+            const latest = process.env.LATEST;
+            const title = `[paseo-compat] Compatibility check failed for @getpaseo/plugin@${latest}`;
+            let tail = "(log unavailable)";
+            try {
+              const lines = fs.readFileSync("/tmp/paseo-compat.log", "utf8").split(/\r?\n/);
+              tail = lines.slice(-60).join("\n").slice(-4000);
+            } catch {}
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const alreadyOpen = openIssues.some((issue) => !issue.pull_request && issue.title === title);
+            if (!alreadyOpen) {
+              const longest = Math.max(2, ...(tail.match(/`+/g) ?? []).map((s) => s.length));
+              const fence = "`".repeat(longest + 1);
+              const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body: [
+                  `Scheduled compatibility check failed against \`@getpaseo/plugin@${latest}\` (currently pinned: \`${pinned}\`).`,
+                  "",
+                  `Workflow run: ${runUrl}`,
+                  "",
+                  `${fence}text`,
+                  tail,
+                  fence,
+                ].join("\n"),
+              });
+            }
+            core.setFailed(`Compatibility check failed for @getpaseo/plugin@${latest}.`);
+
+      - name: Log up-to-date status
+        if: steps.versions.outputs.has_update == 'false'
+        env:
+          PINNED: ${{ steps.versions.outputs.pinned }}
+        run: echo "@getpaseo/plugin@${PINNED} already matches npm latest."

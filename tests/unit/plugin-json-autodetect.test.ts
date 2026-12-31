@@ -61,6 +61,19 @@ describe("detectOpenGhostJson", () => {
     assert.equal(
       detectOpenGhostJson(
         JSON.stringify({
+          title: "Latency XY",
+          type: "line",
+          series: [
+            { name: "Scan", data: [{ x: 1, y: 10 }, { x: 2, y: 20 }] },
+          ],
+        }),
+      ),
+      "chart",
+    );
+
+    assert.equal(
+      detectOpenGhostJson(
+        JSON.stringify({
           title: "Models",
           columns: [{ key: "name", label: "Name" }],
           rows: [{ name: "XGBoost" }],

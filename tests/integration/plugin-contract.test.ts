@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -198,7 +198,24 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
     assert.ok(ciWorkflow.includes("npm run validate"));
   });
 
-  it("passes tsc --noEmit against @getpaseo/plugin@0.23.2", () => {
+  it("includes an upstream @getpaseo/plugin compatibility workflow without mutating lockfiles", () => {
+    const compatWorkflow = readFileSync(
+      resolve(ROOT_DIR, ".github/workflows/paseo-compat.yml"),
+      "utf8",
+    );
+    assert.ok(compatWorkflow.includes("schedule:"));
+    assert.ok(compatWorkflow.includes("workflow_dispatch:"));
+    assert.ok(compatWorkflow.includes("contents: read"));
+    assert.ok(compatWorkflow.includes("issues: write"));
+    assert.ok(compatWorkflow.includes("npm view @getpaseo/plugin version"));
+    assert.ok(compatWorkflow.includes("--no-save --no-package-lock"));
+    assert.ok(compatWorkflow.includes("github.paginate"));
+    assert.ok(compatWorkflow.includes("repeat(longest + 1)"));
+    assert.ok(compatWorkflow.includes("npm run typecheck:plugin"));
+    assert.ok(compatWorkflow.includes("npm test"));
+  });
+
+  it("passes tsc --noEmit against installed @getpaseo/plugin", () => {
     execFileSync("npm", ["--prefix", "plugin", "run", "typecheck"], {
       cwd: ROOT_DIR,
       encoding: "utf8",
@@ -241,6 +258,7 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       "paseo-plugin.json",
       "OVERVIEW.md",
       "LICENSE",
+      "assets/",
       "index.client.tsx",
       "index.server.ts",
       "client/",
@@ -278,9 +296,28 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
     }
   });
 
+  it("lists existing whitespace-free English media assets in plugin/paseo-plugin.json", () => {
+    const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
+      media?: string[];
+    };
+    const media = manifest.media ?? [];
+    assert.ok(media.length >= 1, "Expected at least one screenshot in manifest.media");
+    for (const item of media) {
+      assert.equal(item.startsWith("/"), false, `Expected relative media path, got "${item}"`);
+      assert.equal(/\s/.test(item), false, `Expected whitespace-free media path, got "${item}"`);
+      assert.ok(
+        existsSync(resolve(PLUGIN_DIR, item)),
+        `Expected media asset to exist on disk: ${item}`,
+      );
+    }
+  });
+
   it("packs cleanly via npm pack --dry-run from plugin/ without node_modules or tsconfig.json", () => {
     const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
       version: string;
+    };
+    const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
+      media?: string[];
     };
     const cacheDir = mkdtempSync(join(tmpdir(), "paseo-openghost-npm-cache-"));
     let stdout = "";
@@ -316,9 +353,15 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
       "client/components/ExplainBlock.tsx",
       "server/prompt-hook.ts",
       "shared/prompt.ts",
+      ...(manifest.media ?? []),
     ]) {
       assert.ok(paths.has(required), `Expected tarball to contain "${required}"`);
     }
+    assert.equal(
+      [...paths].some((p) => p.endsWith(".DS_Store")),
+      false,
+      "Tarball must not include .DS_Store",
+    );
     assert.equal(
       [...paths].some((p) => p.startsWith("node_modules/")),
       false,

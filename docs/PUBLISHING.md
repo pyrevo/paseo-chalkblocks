@@ -16,8 +16,8 @@ npm run pack:plugin:check
 Confirm that:
 
 - `npm run pack:plugin:check` runs from inside `plugin/` (note: `npm pack` ignores `--prefix`, so always use `npm run pack:plugin:check` or `cd plugin && npm pack --dry-run`).
-- The dry-run tarball contains `paseo-plugin.json`, `OVERVIEW.md`, `LICENSE`, `index.client.tsx`, `index.server.ts`, `client/`, `server/`, and `shared/`.
-- Neither `node_modules/` nor `tsconfig.json` is included in the tarball.
+- The dry-run tarball contains `paseo-plugin.json`, `OVERVIEW.md`, `LICENSE`, `assets/`, `index.client.tsx`, `index.server.ts`, `client/`, `server/`, and `shared/`.
+- Neither `node_modules/`, `tsconfig.json`, nor `.DS_Store` is included in the tarball.
 - `plugin/OVERVIEW.md` keeps the required sections in order (`What it does`, `How it works`, `Setup`, `Capabilities, data, and limits`) and contains **none** of the forbidden install commands (`paseo plugin add`, `npm install`, `npm i`).
 
 ## 2. Direct GitHub Monorepo Install
@@ -48,10 +48,7 @@ The `plugin/` package is ready to publish (`private` removed, `version: "0.1.0"`
 
 Before opening the registry submission issue:
 
-1. **Capture English default screenshots**: switch Paseo to English (`Settings -> Language -> English`), capture 2–3 clean screenshots showing the rendered blocks across desktop/mobile themes, and save them under `plugin/assets/` (for example `plugin/assets/screenshot-chart.png`).
-   - Add those relative paths to `"media"` in `plugin/paseo-plugin.json`.
-   - Add `"assets/"` to `"files"` in `plugin/package.json`.
-   - Any non-English screenshots belong under `translations.<locale>.media`, never in default `media`.
+1. **English default screenshots (done)**: 6 English showcase screenshots (3 dark desktop + 3 light mobile) are bundled under `plugin/assets/`, listed in `"media"` inside `plugin/paseo-plugin.json`, and included via `"assets/"` in `plugin/package.json` `"files"`. Any localized screenshots belong under `translations.<locale>.media`, never in default `media`.
 2. **Tag the release on `main`**:
    ```bash
    git tag v0.1.0

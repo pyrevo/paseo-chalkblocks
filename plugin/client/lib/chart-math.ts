@@ -150,7 +150,7 @@ export function computeScatterPoints(
     index,
     datum,
     xValue: datum.x ?? index,
-    yValue: datum.y ?? datum.value,
+    yValue: datum.value,
   }));
 
   const xValues = rawPoints.map((p) => p.xValue);
@@ -388,7 +388,7 @@ export function computeMultiSeriesPlot(
   for (const s of normalizedSeries) {
     for (const [idx, pt] of s.data.entries()) {
       allX.push(pt.x ?? idx);
-      allY.push(pt.y ?? pt.value);
+      allY.push(pt.value);
     }
   }
 
@@ -408,7 +408,7 @@ export function computeMultiSeriesPlot(
   const maxEndLabelLen = normalizedSeries.reduce((acc, s) => {
     const last = s.data[s.data.length - 1];
     if (!last) return acc;
-    const len = formatNumber(last.y ?? last.value, spec.unit).length;
+    const len = formatNumber(last.value, spec.unit).length;
     return Math.max(acc, len);
   }, 0);
 
@@ -442,7 +442,7 @@ export function computeMultiSeriesPlot(
       s.color ?? DEFAULT_SERIES_COLORS[sIdx % DEFAULT_SERIES_COLORS.length] ?? "accent";
     const points: MultiSeriesPoint[] = s.data.map((pt, pIdx) => {
       const xValue = pt.x ?? pIdx;
-      const yValue = pt.y ?? pt.value;
+      const yValue = pt.value;
       const xNorm = normalizeAxis(xValue, xMin, xMax);
       const yNorm = normalizeAxis(yValue, yMin, yMax);
       return {
