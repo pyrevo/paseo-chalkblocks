@@ -4,6 +4,11 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
+import {
+  computeInteractiveState,
+  getDefaultParamValues,
+  parseInteractiveBlock,
+} from "../../plugin/client/lib/interactive-engine.ts";
 import contributeServer from "../../plugin/index.server.ts";
 import { OPENGHOST_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
 
@@ -390,5 +395,197 @@ describe("paseo-openghost publishing readiness (v0.1.0)", () => {
     assert.equal(paths.has("tsconfig.json"), false, "Tarball must not include tsconfig.json");
     assert.equal(paths.has("package-lock.json"), false, "Tarball must not include package-lock.json");
     assert.equal(paths.has(".gitignore"), false, "Tarball must not include .gitignore");
+  });
+});
+
+describe("README.md showcase and accuracy contract", () => {
+  const readmePath = resolve(ROOT_DIR, "README.md");
+
+  function readReadme(): string {
+    return readFileSync(readmePath, "utf8");
+  }
+
+  function extractSection(markdown: string, headingPrefix: string): string {
+    const escaped = headingPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = new RegExp(`^${escaped}[ \\t]*$`, "m").exec(markdown);
+    assert.ok(match && match.index !== undefined, `Expected README.md to contain section "${headingPrefix}"`);
+    const start = match.index;
+    const afterHeading = start + match[0].length;
+    const rest = markdown.slice(afterHeading);
+    const nextHeading = rest.search(/\n##\s+/);
+    return nextHeading >= 0 ? markdown.slice(start, afterHeading + nextHeading) : markdown.slice(start);
+  }
+
+  it("removes first-party claims while keeping zero third-party runtime dependency wording", () => {
+    const readme = readReadme();
+    assert.equal(
+      /first[\s\-\u2010-\u2015]+party/i.test(readme),
+      false,
+      "README.md must not claim to be a first-party Paseo plugin",
+    );
+    assert.match(
+      readme,
+      /zero third-party runtime|no third-party runtime/i,
+      "README.md must still state the zero third-party runtime plugin dependency posture",
+    );
+  });
+
+  it("embeds hero image near the top and links the 15s promo video", () => {
+    const readme = readReadme().replace(/<!--[\s\S]*?-->/g, "");
+    const firstSectionMatch = /^##\s+/m.exec(readme);
+    const heroArea = firstSectionMatch ? readme.slice(0, firstSectionMatch.index) : readme;
+
+    assert.ok(
+      heroArea.includes("![Paseo OpenGhost](plugin/assets/slide-hero.png)"),
+      "Expected README.md hero area to embed plugin/assets/slide-hero.png before the first ## heading",
+    );
+    assert.match(
+      heroArea,
+      /\[[^\]]+\]\(plugin\/assets\/paseo-openghost-promo-15s\.mp4\)/,
+      "Expected README.md hero area to link plugin/assets/paseo-openghost-promo-15s.mp4 via Markdown link",
+    );
+    assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/slide-hero.png")));
+    assert.ok(existsSync(resolve(ROOT_DIR, "plugin/assets/paseo-openghost-promo-15s.mp4")));
+  });
+
+  it("documents Paseo >= 0.23.2 (daemon and app) and resolves v0.1.0 vs main in Install section", () => {
+    const installSection = extractSection(readReadme(), "## Install");
+    assert.match(installSection, />=\s*0\.23\.2/, "Install section must state Paseo >= 0.23.2");
+    assert.match(installSection, /\bdaemon\b/i, "Install section must mention daemon requirement");
+    assert.match(installSection, /\bapp\b/i, "Install section must mention app requirement");
+    assert.match(
+      installSection,
+      /paseo plugin install github:pyrevo\/paseo-openghost:plugin --ref main/,
+      "Install section must document GitHub install command with --ref main",
+    );
+    assert.match(
+      installSection,
+      /paseo plugin install github:pyrevo\/paseo-openghost:plugin --ref v0\.1\.0/,
+      "Install section must document GitHub install command with --ref v0.1.0",
+    );
+    assert.match(installSection, /getpaseo\/plugins#8394/, "Install section must reference getpaseo/plugins#8394");
+  });
+
+  it("lists all 6 renderers and aliases in Visual Renderers without stale five-renderer wording", () => {
+    const readme = readReadme();
+    const renderersSection = extractSection(readme, "## Visual Renderers");
+    for (const [id, alias] of [
+      ["openghost-flow", "og-flow"],
+      ["openghost-chart", "og-chart"],
+      ["openghost-table", "og-table"],
+      ["openghost-trace", "og-trace"],
+      ["openghost-explain", "og-explain"],
+      ["openghost-interactive", "og-sim"],
+    ] as const) {
+      assert.ok(renderersSection.includes(`\`${id}\``), `Expected ## Visual Renderers to list "${id}"`);
+      assert.ok(renderersSection.includes(`\`${alias}\``), `Expected ## Visual Renderers to list alias "${alias}"`);
+    }
+    assert.equal(
+      /(?:five|5)[- ]renderers?\b|five fenced/i.test(readme),
+      false,
+      "README.md must not contain stale five-renderer wording",
+    );
+  });
+
+  it("includes a copy-pasteable schema-valid openghost-interactive example with finite bars, outputs, and clean formulas", () => {
+    const tryItSection = extractSection(readReadme(), "## Try It");
+    const fenceRe = /^ {0,3}```(openghost-interactive)[ \t]*\n([\s\S]*?)^ {0,3}```[ \t]*$/gm;
+    const matches = [...tryItSection.matchAll(fenceRe)];
+    assert.ok(matches.length >= 1, "Expected at least one openghost-interactive fenced block inside ## Try It");
+
+    for (const match of matches) {
+      const body = match[2] ?? "";
+      const parsed = parseInteractiveBlock(body);
+      assert.equal(
+        parsed.ok,
+        true,
+        `Expected README openghost-interactive example to parse cleanly: ${parsed.ok ? "" : parsed.error}`,
+      );
+      const defaults = getDefaultParamValues(parsed.value);
+      const statesToCheck = [
+        { label: "default", state: computeInteractiveState(parsed.value, defaults) },
+        ...(parsed.value.presets ?? []).map((preset) => ({
+          label: `preset "${preset.label}"`,
+          state: computeInteractiveState(parsed.value, { ...defaults, ...preset.values }),
+        })),
+      ];
+      for (const { label, state } of statesToCheck) {
+        for (const bar of state.bars) {
+          assert.ok(
+            bar.value !== null && Number.isFinite(bar.value),
+            `Expected finite bar value for ${label} / "${bar.label}", got ${String(bar.value)}`,
+          );
+        }
+        assert.ok(state.outputs.length >= 1);
+        for (const out of state.outputs) {
+          assert.ok(
+            out.value !== null && Number.isFinite(out.value),
+            `Expected finite output for ${label} / "${out.label}", got ${String(out.value)}`,
+          );
+          if (out.formattedFormula !== undefined) {
+            assert.equal(
+              /\{\{|\}\}|\\frac/.test(out.formattedFormula),
+              false,
+              `Expected clean formatted formula for ${label} / "${out.label}", got "${out.formattedFormula}"`,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it("collapses Cycle 1 evaluation harness profiles inside a GitHub-safe <details> block", () => {
+    const readme = readReadme();
+    const detailsBlocks = [...readme.matchAll(/<details>\s*([\s\S]*?)<\/details>/g)];
+    assert.ok(detailsBlocks.length >= 1, "Expected at least one <details>...</details> block in README.md");
+
+    const mainBody = readme.replace(/<details>[\s\S]*?<\/details>/g, "");
+    const matchingBlock = detailsBlocks.find((m) => (m[1] ?? "").includes("recommended-ds-chat"));
+    assert.ok(matchingBlock, "Expected a <details> block containing the Cycle 1 profiles");
+
+    const rawDetails = matchingBlock[0];
+    assert.match(
+      rawDetails,
+      /<summary>[^<]+<\/summary>\n\n/,
+      "Expected a blank line after </summary> so GitHub renders Markdown inside <details>",
+    );
+    assert.match(
+      rawDetails,
+      /\n\n<\/details>$/,
+      "Expected a blank line before </details> so GitHub closes Markdown blocks cleanly",
+    );
+
+    for (const profileId of ["recommended-ds-chat", "inline-genui-chat", "minimal-inline-chat"]) {
+      assert.equal(
+        mainBody.includes(profileId),
+        false,
+        `Expected Cycle 1 profile "${profileId}" to live inside <details>, not main README body`,
+      );
+      assert.ok(
+        rawDetails.includes(profileId),
+        `Expected Cycle 1 profile "${profileId}" to remain discoverable inside <details>`,
+      );
+    }
+  });
+
+  it("resolves all relative Markdown links and image paths on disk", () => {
+    const readme = readReadme();
+    const withoutFences = readme.replace(/^ {0,3}```[^\n]*\n[\s\S]*?^ {0,3}```[ \t]*$/gm, "");
+    const withoutInlineCode = withoutFences.replace(/`[^`\n]+`/g, "");
+    const linkRe = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+    const checked: string[] = [];
+    for (const match of withoutInlineCode.matchAll(linkRe)) {
+      const rawTarget = match[1] ?? "";
+      if (/^(?:https?:|mailto:|#)/i.test(rawTarget)) continue;
+      const targetPath = rawTarget.split("#")[0]?.split("?")[0] ?? "";
+      if (!targetPath) continue;
+      checked.push(targetPath);
+      assert.ok(
+        existsSync(resolve(ROOT_DIR, targetPath)),
+        `Broken relative link in README.md: "${rawTarget}"`,
+      );
+    }
+    assert.ok(checked.length >= 10, `Expected README.md link checker to verify >=10 local links, got ${checked.length}`);
   });
 });

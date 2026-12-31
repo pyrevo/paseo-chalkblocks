@@ -248,6 +248,32 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #16 — README Showcase & Accuracy Fixes
+
+- **Date**: 2026-12-31
+- **Issue**: [#16](https://github.com/pyrevo/paseo-openghost/issues/16)
+- **Branch**: `docs/issue-16-readme-showcase-accuracy`
+
+### Decisions & Rationale
+
+1. **Replace misleading `"first-party"` claim with `"community Paseo plugin"`**  
+   *Why*: `paseo-openghost` is built and maintained by `pyrevo`, not the Paseo team. Accurate authorship prevents confusion during registry review while preserving the separate security posture statement (`zero third-party runtime plugin dependencies`).
+2. **Lead with showcase media & explicit `>= 0.23.2` + `v0.1.0` vs `main` install guidance**  
+   *Why*: Visitors arriving from the registry listing previously saw text only, no Paseo version floor in `## Install`, and `--ref main` without explaining that tag `v0.1.0` (submission issue `getpaseo/plugins#8394`, review PR `getpaseo/plugins#8395`) predates `openghost-interactive`. Both commands are now documented side by side without leaving stale `"five renderers"` phrasing.
+3. **Add a copy-pasteable `## Try It` section validated by tests**  
+   *Why*: Includes both a short prompt (leveraging `agent.open.before`) and a minimal Ridge (L2) `openghost-interactive` JSON block that `tests/integration/plugin-contract.test.ts` parses and evaluates with `parseInteractiveBlock` + `computeInteractiveState` so documentation examples cannot drift from schemas.
+4. **Collapse the Cycle 1 evaluation harness inside `<details>`**  
+   *Why*: Keeps the public README focused as a product page while preserving contributor discoverability and keeping `tests/integration/catalog-and-cli.test.ts` synchronization checks passing verbatim.
+5. **Leave `plugin/OVERVIEW.md` and `plugin/paseo-plugin.json` untouched**  
+   *Why*: Explicitly scoped out in Issue #16 to avoid disturbing mandatory registry sections or store `media` ordering.
+
+### Adversarial Review Outcomes (Issue #16)
+
+- Clarified `getpaseo/plugins#8394` (submission issue) vs `getpaseo/plugins#8395` (review PR) above and separated client renderers from the server-side `agent.open.before` hook in `README.md`.
+- Hardened the `README.md` contract tests in `tests/integration/plugin-contract.test.ts`: enforced GitHub Markdown blank lines around `<summary>`/`</details>`, verified `bars` and `formattedFormula` on the `## Try It` interactive example (plus anchored closing fences), checked `>= 0.23.2` + `\bdaemon\b` + `\bapp\b` + full GitHub install commands in `## Install`, required active Markdown link syntax for the promo video after stripping HTML comments, verified renderer IDs + aliases inside `## Visual Renderers`, and broadened the `first-party` / `five renderers` checks.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
