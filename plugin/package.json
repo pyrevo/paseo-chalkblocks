@@ -1,24 +1,26 @@
 {
-  "name": "paseo-openghost",
+  "name": "paseo-chalkblocks",
   "version": "0.2.0",
-  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, code traces, study cards, and explorable parameter sandboxes) for Paseo.",
+  "description": "In-chat visual explanations (flow diagrams, charts, interactive tables, code traces, study cards, and explorable parameter sandboxes) for Paseo.",
   "license": "MIT",
   "author": "Massimiliano Volpe",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pyrevo/paseo-openghost.git",
+    "url": "git+https://github.com/pyrevo/paseo-chalkblocks.git",
     "directory": "plugin"
   },
-  "homepage": "https://github.com/pyrevo/paseo-openghost#readme",
+  "homepage": "https://github.com/pyrevo/paseo-chalkblocks#readme",
   "bugs": {
-    "url": "https://github.com/pyrevo/paseo-openghost/issues"
+    "url": "https://github.com/pyrevo/paseo-chalkblocks/issues"
   },
   "keywords": [
     "paseo",
     "paseo-plugin",
-    "openghost",
+    "chalkblocks",
+    "science",
     "data-science",
     "charts",
+    "interactive",
     "visualization",
     "study"
   ],

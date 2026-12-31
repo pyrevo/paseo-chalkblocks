@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { handleAgentOpenBefore } from "../../plugin/server/prompt-hook.ts";
-import { OPENGHOST_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
+import { CHALKBLOCKS_SYSTEM_PROMPT } from "../../plugin/shared/prompt.ts";
 
 function createOpenRequest(overrides: Record<string, unknown> = {}) {
   return {
@@ -30,13 +30,13 @@ function createOpenRequest(overrides: Record<string, unknown> = {}) {
 }
 
 describe("handleAgentOpenBefore", () => {
-  it("appends OPENGHOST_SYSTEM_PROMPT for interactive sessions that support it", async () => {
+  it("appends CHALKBLOCKS_SYSTEM_PROMPT for interactive sessions that support it", async () => {
     const request = createOpenRequest();
     const result = await handleAgentOpenBefore({ request });
     assert.ok(result);
     assert.deepEqual(result.appendSystemPrompt, [
       "Existing instruction.",
-      OPENGHOST_SYSTEM_PROMPT,
+      CHALKBLOCKS_SYSTEM_PROMPT,
     ]);
   });
 
@@ -64,23 +64,23 @@ describe("handleAgentOpenBefore", () => {
     );
   });
 
-  it("does not duplicate OPENGHOST_SYSTEM_PROMPT when already present", async () => {
+  it("does not duplicate CHALKBLOCKS_SYSTEM_PROMPT when already present", async () => {
     const request = createOpenRequest({
-      appendSystemPrompt: [OPENGHOST_SYSTEM_PROMPT],
+      appendSystemPrompt: [CHALKBLOCKS_SYSTEM_PROMPT],
     });
     const result = await handleAgentOpenBefore({ request });
     assert.equal(result, undefined);
   });
 
-  it("documents all 6 blocks, multi-series charts, deltaTone, and proactive guidance", () => {
+  it("teaches only chalk-* tags for all 6 blocks plus curves, thresholds, and anti-noise guidance", () => {
     for (const token of [
-      "openghost-flow",
-      "openghost-chart",
-      "openghost-table",
-      "openghost-trace",
-      "openghost-explain",
-      "openghost-interactive",
-      "og-sim",
+      "Paseo Chalkblocks",
+      "chalk-flow",
+      "chalk-chart",
+      "chalk-table",
+      "chalk-trace",
+      "chalk-explain",
+      "chalk-interactive",
       "plot",
       "curves",
       "thresholds",
@@ -96,9 +96,14 @@ describe("handleAgentOpenBefore", () => {
       "NEVER use ```json",
     ]) {
       assert.ok(
-        OPENGHOST_SYSTEM_PROMPT.includes(token),
-        `Expected OPENGHOST_SYSTEM_PROMPT to include "${token}"`,
+        CHALKBLOCKS_SYSTEM_PROMPT.includes(token),
+        `Expected CHALKBLOCKS_SYSTEM_PROMPT to include "${token}"`,
       );
     }
+    assert.equal(
+      /openghost|\bog-[a-z-]+/i.test(CHALKBLOCKS_SYSTEM_PROMPT),
+      false,
+      "CHALKBLOCKS_SYSTEM_PROMPT must teach only chalk-* tags, never legacy aliases or old name",
+    );
   });
 });

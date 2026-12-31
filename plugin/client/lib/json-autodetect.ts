@@ -5,7 +5,7 @@ import { parseInteractiveBlock } from "./interactive-engine.ts";
 import { parseTableBlock } from "./table-engine.ts";
 import { parseTraceBlock } from "./trace-engine.ts";
 
-export type OpenGhostBlockKind = "flow" | "chart" | "table" | "trace" | "explain" | "interactive";
+export type ChalkBlockKind = "flow" | "chart" | "table" | "trace" | "explain" | "interactive";
 
 const TRACE_KEYS = new Set(["title", "language", "code", "steps"]);
 const TABLE_KEYS = new Set(["title", "caption", "columns", "rows"]);
@@ -69,7 +69,7 @@ function hasFlowDiscriminator(obj: Record<string, unknown>): boolean {
   );
 }
 
-export function detectOpenGhostJson(raw: string): OpenGhostBlockKind | null {
+export function detectChalkBlockJson(raw: string): ChalkBlockKind | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

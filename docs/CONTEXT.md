@@ -366,6 +366,33 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #26 — Rename to Paseo Chalkblocks
+
+- **Date**: 2026-12-31
+- **Issue**: [#26](https://github.com/pyrevo/paseo-openghost/issues/26) (remains open until GitHub repo rename and `v0.3.0` registry listing)
+- **Branch**: `refactor/issue-26-rename-chalkblocks`
+
+### Decisions & Rationale
+
+1. **Rename from Paseo OpenGhost to Paseo Chalkblocks**  
+   *Why*: `ANDRETRIPOL/OpenGhost` reserves its name, design, and logo starting from v2.0.0. Renaming now (31 Dec 2026) respects the author's license terms while keeping an explicit factual credit line (`Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo.`) in both `README.md` and `plugin/OVERVIEW.md`.
+2. **New primary `chalk-*` fence tags with permanent `openghost-*` / `og-*` aliases**  
+   *Why*: Keeps every existing chat rendering unchanged forever while `CHALKBLOCKS_SYSTEM_PROMPT` teaches only the new `chalk-*` tags (`chalk-flow`, `chalk-chart`, `chalk-table`, `chalk-trace`, `chalk-explain`, `chalk-interactive`).
+3. **Swap in the 7-slide + promo video Chalkblocks media pack**  
+   *Why*: Replaced the 5 old slides and old promo video with the new 7-slide 1920×1080 gallery (`hero`, `flow-chart`, `heatmap`, `explain`, `interactive`, `overview`, `mobile`) and `paseo-chalkblocks-promo-15s.mp4` (in both `docs/media/` for README and `plugin/assets/` for the manifest/tarball). Removed the 3 raw vertical `mobile-light-*.jpg` entries from `manifest.media` while keeping the files on disk; deleted `paseo-chalkblocks-all-included.zip` without committing it.
+4. **Update `plugin/OVERVIEW.md` for Cycle 7 features + credit line**  
+   *Why*: Documents live parametric curves, marker readout, and threshold verdict badges in the `chalk-interactive` bullet alongside the exact OpenGhost credit line.
+5. **Keep `package.json` and `plugin/package.json` at `0.2.0`**  
+   *Why*: Version bump to `0.3.0`, `CHANGELOG.md`, and `v0.3.0` tag happen in Passo 4 (Issue #24) after the GitHub repo rename (Passo 3 human gate).
+
+### Adversarial Review Outcomes (Issue #26)
+
+- Tightened `CHALKBLOCKS_SYSTEM_PROMPT` negative regex to `/openghost|\bog-[a-z-]+/i`, added `OVERVIEW.md` checks for all 6 `chalk-*` tags + zero `paseo-openghost` / `Paseo OpenGhost` + line-anchored section ordering, and added negative check against old/unpublished `paseo.sh/plugins/pyrevo/*` URLs in `README.md`.
+- Clarified `README.md` `plugin/assets/` bullet noting raw `mobile-light-*.jpg` screenshots stay on disk outside `manifest.media`.
+- Noted that `docs/PUBLISHING.md` temporarily carries `v0.2.0` to stay synced with `package.json` until Passo 4 bumps both together to `v0.3.0` (do not re-tag `v0.2.0`).
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

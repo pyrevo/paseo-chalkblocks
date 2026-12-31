@@ -1,47 +1,43 @@
-# Paseo OpenGhost
+# Paseo Chalkblocks
 
-A community [Paseo](https://paseo.sh) plugin (`plugin/`) by [`pyrevo`](https://github.com/pyrevo) bringing [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost)-inspired **editorial in-chat visual explanations** for **Data Science and Study**—without modifying Paseo's global UI, sidebar, or layout chrome, and with zero third-party runtime plugin dependencies.
+A community [Paseo](https://paseo.sh) plugin (`plugin/`) by [`pyrevo`](https://github.com/pyrevo) bringing **editorial in-chat visual explanations** for **science and study**—without modifying Paseo's global UI, sidebar, or layout chrome, and with zero third-party runtime plugin dependencies.
 
-![Paseo OpenGhost](plugin/assets/slide-hero.png)
+Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo.
 
-[Install from the Paseo Registry](https://paseo.sh/plugins/pyrevo/paseo-openghost) · [Watch the 15-second promo video](plugin/assets/paseo-openghost-promo-15s.mp4) · [Browse all showcase assets](plugin/assets/)
+![Paseo Chalkblocks](plugin/assets/slide-hero.png)
+
+[Watch the 15-second promo video](docs/media/paseo-chalkblocks-promo-15s.mp4) · [Browse all showcase assets](plugin/assets/)
 
 ## Visual Renderers
 
-Registers six cross-platform React Native fenced code-block renderers inside chat (plus one strict `json` fallback renderer). On the server, a minimal, side-effect-free `agent.open.before` hook appends concise format instructions and proactive anti-noise guidance for interactive sessions.
+Registers six cross-platform React Native fenced code-block renderers inside chat (plus one strict `json` fallback renderer). On the server, a minimal, side-effect-free `agent.open.before` hook appends concise format instructions teaching interactive sessions the `chalk-*` fence tags.
 
-| Fence Language | Alias | Style | What It Renders In Chat |
+| Fence Language | Permanent Aliases | Style | What It Renders In Chat |
 | --- | --- | --- | --- |
-| `openghost-flow` | `og-flow` | Editorial | Frameless inline flow diagrams with highlighted start and end nodes (horizontal on desktop, vertical on mobile). |
-| `openghost-chart` | `og-chart` | Editorial | Multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, gridlines, and end-of-line value labels; `bar` charts; `histogram` distributions; `heatmap` matrices (sequential & diverging); and `metric` KPI cards with magnitude-aware formatting, word-unit spacing, and `deltaTone`. |
-| `openghost-table` | `og-table` | Card | Searchable, sortable tables with nested scrolling, unrounded overflow-safe numeric summaries, and row detail inspector. |
-| `openghost-trace` | `og-trace` | Card | Step-by-step code execution walkthrough highlighting active line, changed variables, call stack, and output (side-by-side on desktop, stacked on mobile). |
-| `openghost-explain` | `og-explain` | Editorial | Lightweight study cards with summary, intuition callout, Unicode-formatted formula + legend, highlighted flow diagram, takeaways, and pitfalls. |
-| `openghost-interactive` | `og-sim` | Editorial | Explorable parameter sandboxes with live parametric curves (with optional `markerX`), sliders/steppers, preset pills, dynamic comparison bars, live-evaluated formulas (safe recursive-descent parser, zero `eval`), and threshold verdict badges. |
+| `chalk-flow` | `openghost-flow`, `og-flow` | Editorial | Frameless inline flow diagrams with highlighted start and end nodes (horizontal on desktop, vertical on mobile). |
+| `chalk-chart` | `openghost-chart`, `og-chart` | Editorial | Multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, gridlines, and end-of-line value labels; `bar` charts; `histogram` distributions; `heatmap` matrices (sequential & diverging); and `metric` KPI cards with magnitude-aware formatting, word-unit spacing, and `deltaTone`. |
+| `chalk-table` | `openghost-table`, `og-table` | Card | Searchable, sortable tables with nested scrolling, unrounded overflow-safe numeric summaries, and row detail inspector. |
+| `chalk-trace` | `openghost-trace`, `og-trace` | Card | Step-by-step code execution walkthrough highlighting active line, changed variables, call stack, and output (side-by-side on desktop, stacked on mobile). |
+| `chalk-explain` | `openghost-explain`, `og-explain` | Editorial | Lightweight study cards with summary, intuition callout, Unicode-formatted formula + legend, highlighted flow diagram, takeaways, and pitfalls. |
+| `chalk-interactive` | `openghost-interactive`, `og-sim` | Editorial | Explorable parameter sandboxes with live parametric curves (with optional `markerX`), sliders/steppers, preset pills, dynamic comparison bars, live-evaluated formulas (safe recursive-descent parser, zero `eval`), and threshold verdict badges. |
 
 **Security & platform posture**:
 - Zero third-party runtime plugin dependencies; zero shell commands, file I/O, network calls, or custom RPCs on the daemon.
-- Pure React Native UI (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) using host `theme.colors` and `theme.fontSize` (with an automatic high-contrast OpenGhost blue accent fallback when a host theme uses a monochrome white/black accent) — works across Desktop, Web, and Mobile with zero DOM hacks.
+- Pure React Native UI (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) using host `theme.colors` and `theme.fontSize` (with an automatic high-contrast blue accent fallback when a host theme uses a monochrome white/black accent) — works across Desktop, Web, and Mobile with zero DOM hacks.
 - Every block includes a `Visual / Source` toggle, a streaming indicator while `!closed && phase === "streaming"`, an unclosed-fence error banner when `!closed && phase === "complete"`, and a scrollable raw-JSON fallback on validation errors.
-- Includes a strict `json` fallback renderer (`openghost-json-fallback`) for models that accidentally tag a valid OpenGhost payload with ` ```json `; normal JSON blocks remain untouched.
+- Includes a strict `json` fallback renderer (`chalk-json-fallback`) for models that accidentally tag a valid Chalkblocks payload with ` ```json `; normal JSON blocks remain untouched.
 
 ## Install
 
 **Requires Paseo `>= 0.23.2` on both the daemon and app.**
 
-> **Registry**: `v0.2.0` is approved and pinned in the official [Paseo plugin registry](https://paseo.sh/plugins/pyrevo/paseo-openghost) ([`getpaseo/plugins#8395`](https://github.com/getpaseo/plugins/pull/8395)). It ships all six renderers (including `openghost-interactive` / `og-sim`) and the showcase media pack.
+> **Rename note**: Renamed from `paseo-openghost` to `paseo-chalkblocks` (31 December 2026) to respect the inspiring project's name clause. All `openghost-*` and `og-*` fence tags remain permanent compatibility aliases. The `pyrevo/paseo-chalkblocks` registry listing ships with `v0.3.0`.
 
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
-2. Install from the Paseo plugin registry (recommended) or from GitHub / a local checkout:
+2. Install from GitHub or from a local checkout:
    ```bash
-   # Recommended: official Paseo plugin registry (pinned to v0.2.0)
-   paseo plugin add pyrevo/paseo-openghost
-
-   # Alternative: GitHub monorepo pinned to v0.2.0
-   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref v0.2.0
-
-   # Or track latest changes on main
-   paseo plugin install github:pyrevo/paseo-openghost:plugin --ref main
+   # Latest six-renderer build on main (includes live curves & threshold badges)
+   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref main
 
    # Or from a local checkout
    paseo plugin install "$(pwd)/plugin"
@@ -51,7 +47,7 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 3. After updating plugin source files locally, reload with:
    ```bash
    npm run typecheck:plugin
-   paseo plugin reload paseo-openghost
+   paseo plugin reload paseo-chalkblocks
    ```
 
 *(No installation commands are executed automatically by this repo.)*
@@ -60,19 +56,17 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 
 ### Prompt an agent
 
-In any interactive Paseo chat session whose provider supports `appendSystemPrompt`, the `agent.open.before` hook teaches the agent when and how to emit the six OpenGhost fence formats automatically. Paste a prompt like:
+In any interactive Paseo chat session whose provider supports `appendSystemPrompt`, the `agent.open.before` hook teaches the agent when and how to emit the six `chalk-*` fence formats automatically. Paste a prompt like:
 
 ```text
 Explain how Ridge (L2) regularization shrinks a regression coefficient.
-Include an interactive openghost-interactive sandbox varying lambda from 0 to 4,
-plus a compact openghost-flow showing the training pipeline. Do not edit any files.
+Include an interactive chalk-interactive sandbox varying lambda from 0 to 4,
+plus a compact chalk-flow showing the training pipeline. Do not edit any files.
 ```
 
 ### Or paste a minimal fenced block
 
-> *Note: live `plot` curves and `thresholds` badges are on `main` (shipping in `v0.3.0`). Installing `v0.2.0` from the registry renders the sliders, bars, presets, and live formula.*
-
-```openghost-interactive
+```chalk-interactive
 {
   "title": "Ridge (L2) Coefficient Shrinkage",
   "subtitle": "Orthonormal feature with OLS estimate β̂_OLS = 1.00",
@@ -136,11 +130,12 @@ npm run validate          # Validate Cycle 1 catalog schema, scope guard, and co
 ## Documentation & Data
 
 - [`plugin/OVERVIEW.md`](plugin/OVERVIEW.md) — Paseo plugin listing overview and capabilities/limits summary.
-- [`plugin/assets/`](plugin/assets/) — English 1920×1080 showcase slides, 15s promo video, and light mobile screenshots referenced in `plugin/paseo-plugin.json`.
+- [`plugin/assets/`](plugin/assets/) — 7 English 1920×1080 showcase slides and promo video referenced in `plugin/paseo-plugin.json`, plus 3 raw mobile screenshots kept on disk (excluded from `manifest.media`).
+- [`docs/media/paseo-chalkblocks-promo-15s.mp4`](docs/media/paseo-chalkblocks-promo-15s.mp4) — 15-second horizontal promo video.
 - [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Release checklist, GitHub monorepo install, optional npm publish, and `getpaseo/plugins` submission steps.
 - [`docs/CONTEXT.md`](docs/CONTEXT.md) — Development diary, architectural decisions, and domain glossary.
 - [`docs/PLUGIN_EVALUATION.md`](docs/PLUGIN_EVALUATION.md) — Cycle 1 community plugin comparison, mobile fallback policy, and conflict matrix.
-- [`presets/paseo-openghost-catalog.json`](presets/paseo-openghost-catalog.json) — Machine-readable Cycle 1 catalog.
+- [`presets/paseo-chalkblocks-catalog.json`](presets/paseo-chalkblocks-catalog.json) — Machine-readable Cycle 1 catalog.
 
 ---
 
@@ -156,7 +151,7 @@ Before building this standalone plugin, Cycle 1 evaluated existing [Paseo plugin
 | `minimal-inline-chat` | Strictly inline, zero extra workspace tabs | 69% (5 full, 1 partial, 2 gap / 8) | 0 (1 warning) | Combines `graph-tables`, `advanced-markdown`, `refined-chat`. Verify `code-block-renderer-overlap` warning during field testing. |
 
 ```bash
-npm run report      # Print OpenGhost coverage, conflicts, and platform readiness per profile
+npm run report      # Print visual capability coverage, conflicts, and platform readiness per profile
 npm run plan        # Print dry-run install/verify/rollback commands for recommended-ds-chat
 ```
 

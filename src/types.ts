@@ -10,7 +10,7 @@ export const PLUGIN_CATEGORIES = [
 ] as const;
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number];
 
-export const OPENGHOST_CAPABILITY_IDS = [
+export const VISUAL_CAPABILITY_IDS = [
   "side-by-side-visuals",
   "interactive-charts",
   "interactive-tables",
@@ -20,7 +20,7 @@ export const OPENGHOST_CAPABILITY_IDS = [
   "step-by-step-code-viz",
   "image-region-annotation",
 ] as const;
-export type OpenGhostCapabilityId = (typeof OPENGHOST_CAPABILITY_IDS)[number];
+export type VisualCapabilityId = (typeof VISUAL_CAPABILITY_IDS)[number];
 
 export const CAPABILITY_COVERAGE_LEVELS = ["full", "partial"] as const;
 export type CapabilityCoverageLevel = (typeof CAPABILITY_COVERAGE_LEVELS)[number];
@@ -47,7 +47,7 @@ export interface PluginEntry {
   paseoApis: string[];
   modifiesPaseoChrome: boolean;
   platforms: PlatformMatrix;
-  capabilities: Partial<Record<OpenGhostCapabilityId, CapabilityCoverageLevel>>;
+  capabilities: Partial<Record<VisualCapabilityId, CapabilityCoverageLevel>>;
   notes?: string;
 }
 
@@ -67,7 +67,7 @@ export interface PresetProfile {
 }
 
 export interface CapabilityDefinition {
-  id: OpenGhostCapabilityId;
+  id: VisualCapabilityId;
   label: string;
   priority: CapabilityPriority;
   description: string;
@@ -97,7 +97,7 @@ export interface ConflictFinding {
 export type CapabilityStatus = "full" | "partial" | "gap";
 
 export interface CapabilityCoverageEntry {
-  id: OpenGhostCapabilityId;
+  id: VisualCapabilityId;
   label: string;
   priority: CapabilityPriority;
   status: CapabilityStatus;
@@ -119,8 +119,8 @@ export interface CoverageReport {
   gapCount: number;
   totalCount: number;
   coveragePercent: number;
-  gaps: OpenGhostCapabilityId[];
-  highPriorityGaps: OpenGhostCapabilityId[];
+  gaps: VisualCapabilityId[];
+  highPriorityGaps: VisualCapabilityId[];
   platformSummary: PlatformSummary;
 }
 

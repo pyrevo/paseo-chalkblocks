@@ -106,7 +106,7 @@ describe("resolveVisualAccent", () => {
     });
   });
 
-  it("falls back to dark OpenGhost blue when accent is monochrome on dark themes", () => {
+  it("falls back to dark blue when accent is monochrome on dark themes", () => {
     const darkExplicit = makeTheme({ accent: "#ffffff", accentForeground: "#18181b" }, "dark");
     assert.deepEqual(resolveVisualAccent(darkExplicit), {
       accent: "#4A9EF5",
@@ -126,7 +126,7 @@ describe("resolveVisualAccent", () => {
     });
   });
 
-  it("falls back to light OpenGhost blue when accent is monochrome on light themes", () => {
+  it("falls back to light blue when accent is monochrome on light themes", () => {
     const lightExplicit = makeTheme(
       { surface0: "#ffffff", accent: "#000000", accentForeground: "#ffffff" },
       "light",

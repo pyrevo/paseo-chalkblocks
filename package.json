@@ -1,9 +1,9 @@
 {
-  "name": "paseo-openghost",
+  "name": "paseo-chalkblocks",
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Evaluation harness, curated Paseo plugin presets, and OpenGhost UI gap analysis for Data Science & Study.",
+  "description": "In-chat visual explanation plugin for Paseo, plus Cycle 1 evaluation harness and curated presets for science and study.",
   "engines": {
     "node": ">=24.0.0"
   },

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CHART_LANGUAGES = ["openghost-chart", "og-chart"] as const;
+export const CHART_LANGUAGES = ["chalk-chart", "openghost-chart", "og-chart"] as const;
 
 const FiniteNumberSchema = z.number().finite();
 

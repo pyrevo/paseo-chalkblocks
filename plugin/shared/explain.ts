@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const EXPLAIN_LANGUAGES = ["openghost-explain", "og-explain"] as const;
+export const EXPLAIN_LANGUAGES = ["chalk-explain", "openghost-explain", "og-explain"] as const;
 
 export const ExplainLegendItemSchema = z.object({
   symbol: z.string().min(1).max(40),

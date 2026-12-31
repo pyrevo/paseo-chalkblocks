@@ -7,7 +7,7 @@ import type { ConflictFinding, CoverageReport, PluginCatalog } from "./types.ts"
 import { validateCatalog } from "./validator.ts";
 
 const DEFAULT_CATALOG_PATH = fileURLToPath(
-  new URL("../presets/paseo-openghost-catalog.json", import.meta.url),
+  new URL("../presets/paseo-chalkblocks-catalog.json", import.meta.url),
 );
 
 interface ParsedArgs {
