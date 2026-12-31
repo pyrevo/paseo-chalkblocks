@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import contributeServer from "../../plugin/index.server.ts";
@@ -203,5 +204,128 @@ describe("plugin TypeScript typecheck and CI workflow", () => {
       encoding: "utf8",
       stdio: "pipe",
     });
+  });
+});
+
+describe("paseo-openghost publishing readiness (v0.1.0)", () => {
+  it("has publishable plugin/package.json metadata synced with plugin/package-lock.json", () => {
+    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
+      name: string;
+      private?: boolean;
+      version: string;
+      license?: string;
+      description?: string;
+      author?: string;
+      repository?: { type?: string; url?: string; directory?: string };
+      publishConfig?: { access?: string };
+      keywords?: string[];
+      files?: string[];
+    };
+    const lock = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package-lock.json"), "utf8")) as {
+      name: string;
+      version: string;
+      packages: Record<string, { version?: string; license?: string }>;
+    };
+
+    assert.notEqual(pkg.private, true);
+    assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(pkg.license, "MIT");
+    assert.ok(pkg.description && pkg.description.length > 0);
+    assert.ok(pkg.author && pkg.author.length > 0);
+    assert.equal(pkg.repository?.directory, "plugin");
+    assert.equal(pkg.publishConfig?.access, "public");
+    assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.length >= 3);
+
+    const files = pkg.files ?? [];
+    for (const required of [
+      "paseo-plugin.json",
+      "OVERVIEW.md",
+      "LICENSE",
+      "index.client.tsx",
+      "index.server.ts",
+      "client/",
+      "server/",
+      "shared/",
+    ]) {
+      assert.ok(files.includes(required), `Expected plugin/package.json files to include "${required}"`);
+    }
+
+    assert.equal(lock.name, pkg.name);
+    assert.equal(lock.version, pkg.version);
+    assert.equal(lock.packages[""]?.version, pkg.version);
+    assert.equal(lock.packages[""]?.license, pkg.license);
+  });
+
+  it("includes plugin/LICENSE matching root LICENSE verbatim", () => {
+    const rootLicense = readFileSync(resolve(ROOT_DIR, "LICENSE"), "utf8");
+    const pluginLicense = readFileSync(resolve(PLUGIN_DIR, "LICENSE"), "utf8");
+    assert.equal(pluginLicense, rootLicense);
+  });
+
+  it("keeps required Paseo listing sections in order inside plugin/OVERVIEW.md", () => {
+    const overview = readFileSync(resolve(PLUGIN_DIR, "OVERVIEW.md"), "utf8");
+    const headings = [
+      "## What it does",
+      "## How it works",
+      "## Setup",
+      "## Capabilities, data, and limits",
+    ];
+    let prevIndex = -1;
+    for (const heading of headings) {
+      const idx = overview.indexOf(heading);
+      assert.ok(idx > prevIndex, `Expected "${heading}" after previous section in OVERVIEW.md`);
+      prevIndex = idx;
+    }
+  });
+
+  it("packs cleanly via npm pack --dry-run from plugin/ without node_modules or tsconfig.json", () => {
+    const pkg = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "package.json"), "utf8")) as {
+      version: string;
+    };
+    const cacheDir = mkdtempSync(join(tmpdir(), "paseo-openghost-npm-cache-"));
+    let stdout = "";
+    try {
+      stdout = execFileSync(
+        "npm",
+        ["pack", "--dry-run", "--json", "--cache", cacheDir],
+        {
+          cwd: PLUGIN_DIR,
+          encoding: "utf8",
+          stdio: "pipe",
+        },
+      );
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
+    const parsed = JSON.parse(stdout) as
+      | Array<{ version?: string; files?: Array<{ path: string }> }>
+      | Record<string, { version?: string; files?: Array<{ path: string }> }>;
+    const entry = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+
+    assert.ok(entry, "Expected npm pack --dry-run JSON entry");
+    assert.equal(entry.version, pkg.version);
+
+    const paths = new Set((entry.files ?? []).map((f) => f.path));
+    for (const required of [
+      "paseo-plugin.json",
+      "OVERVIEW.md",
+      "LICENSE",
+      "index.client.tsx",
+      "index.server.ts",
+      "client/lib/math-format.ts",
+      "client/components/ExplainBlock.tsx",
+      "server/prompt-hook.ts",
+      "shared/prompt.ts",
+    ]) {
+      assert.ok(paths.has(required), `Expected tarball to contain "${required}"`);
+    }
+    assert.equal(
+      [...paths].some((p) => p.startsWith("node_modules/")),
+      false,
+      "Tarball must not include node_modules/",
+    );
+    assert.equal(paths.has("tsconfig.json"), false, "Tarball must not include tsconfig.json");
+    assert.equal(paths.has("package-lock.json"), false, "Tarball must not include package-lock.json");
+    assert.equal(paths.has(".gitignore"), false, "Tarball must not include .gitignore");
   });
 });

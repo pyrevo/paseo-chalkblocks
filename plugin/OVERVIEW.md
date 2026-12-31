@@ -26,6 +26,6 @@ Client components are built with React Native primitives (`View`, `Text`, `Press
 ## Capabilities, data, and limits
 
 - Contributions: five `addCodeBlockRenderer` registrations for the custom fence languages plus one strict `json` fallback renderer on the client, and one `agent.open.before` hook on the server.
-- Data access: reads only the fenced block text inside the active message stream. Sends no data over the network, reads or writes no files, and spawns no processes.
+- Data access: reads only the fenced block text inside the active message stream. Sends no direct network requests, reads or writes no files, and spawns no processes. In interactive sessions whose provider supports `appendSystemPrompt`, `agent.open.before` appends schema instructions that go to whichever agent provider you selected.
 - Permissions: no custom RPCs or daemon-management permissions are registered.
 - Limits: visual rendering activates when an agent emits one of the five fenced block languages; background and history sessions do not receive the system prompt addition.

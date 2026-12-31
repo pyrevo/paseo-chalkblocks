@@ -1,11 +1,19 @@
 import type { PluginCodeBlockRenderInput } from "@getpaseo/plugin/client";
 import { useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import { parseExplainBlock } from "../lib/explain-model.ts";
 import { resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
-import { formatMathExpression } from "../lib/math-format.ts";
+import { formatMathExpression, hasCombiningDiacritic } from "../lib/math-format.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
+
+function resolveMathFontFamily(formatted: string): string | undefined {
+  // Android's default monospace font often drops combining marks (e.g. θ̂, μ̄, x̂, p̂, x̄).
+  if (Platform.OS === "android" && hasCombiningDiacritic(formatted)) {
+    return undefined;
+  }
+  return MONO_FONT;
+}
 
 export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const parsed = useMemo(
@@ -165,45 +173,67 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
           </View>
         ) : null}
 
-        {spec.formula ? (
-          <View
-            style={{
-              padding: 10,
-              borderRadius: 6,
-              backgroundColor: theme.colors.surface0,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-              gap: 6,
-            }}
-          >
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, fontWeight: "600" }}>
-              FORMULA
-            </Text>
-            <Text
-              selectable
-              style={{
-                color: theme.colors.foreground,
-                fontSize: fontBase,
-                fontFamily: MONO_FONT,
-                fontWeight: "600",
-              }}
-            >
-              {formatMathExpression(spec.formula.expression)}
-            </Text>
-            {spec.formula.legend && spec.formula.legend.length > 0 ? (
-              <View style={{ gap: 2, marginTop: 2 }}>
-                {spec.formula.legend.map((entry, idx) => (
-                  <Text key={`legend-${idx}`} style={{ color: theme.colors.foreground, fontSize: fontSm }}>
-                    <Text style={{ color: theme.colors.accent, fontFamily: MONO_FONT, fontWeight: "600" }}>
-                      {formatMathExpression(entry.symbol)}
-                    </Text>
-                    <Text style={{ color: theme.colors.foregroundMuted }}> — {entry.meaning}</Text>
+        {spec.formula
+          ? (() => {
+              const formattedFormula = formatMathExpression(spec.formula.expression);
+              return (
+                <View
+                  style={{
+                    padding: 10,
+                    borderRadius: 6,
+                    backgroundColor: theme.colors.surface0,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    gap: 6,
+                  }}
+                >
+                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, fontWeight: "600" }}>
+                    FORMULA
                   </Text>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+                  <Text
+                    selectable
+                    style={{
+                      color: theme.colors.foreground,
+                      fontSize: fontBase,
+                      lineHeight: Math.round(fontBase * 1.5),
+                      fontFamily: resolveMathFontFamily(formattedFormula),
+                      fontWeight: "600",
+                    }}
+                  >
+                    {formattedFormula}
+                  </Text>
+                  {spec.formula.legend && spec.formula.legend.length > 0 ? (
+                    <View style={{ gap: 2, marginTop: 2 }}>
+                      {spec.formula.legend.map((entry, idx) => {
+                        const formattedSymbol = formatMathExpression(entry.symbol);
+                        return (
+                          <Text
+                            key={`legend-${idx}`}
+                            style={{
+                              color: theme.colors.foreground,
+                              fontSize: fontSm,
+                              lineHeight: Math.round(fontSm * 1.5),
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: theme.colors.accent,
+                                fontFamily: resolveMathFontFamily(formattedSymbol),
+                                fontWeight: "600",
+                              }}
+                            >
+                              {formattedSymbol}
+                            </Text>
+                            <Text style={{ color: theme.colors.foregroundMuted }}> — {entry.meaning}</Text>
+                          </Text>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })()
+          : null}
 
         {flowNodes && flowNodes.length > 0 ? (
           <View style={{ gap: 6 }}>

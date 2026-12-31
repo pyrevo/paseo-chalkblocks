@@ -1,11 +1,35 @@
 {
   "name": "paseo-openghost",
-  "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "OpenGhost-inspired in-chat visual explanations (flow diagrams, charts, interactive tables, code traces, and study cards) for Paseo.",
+  "license": "MIT",
+  "author": "Massimiliano Volpe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pyrevo/paseo-openghost.git",
+    "directory": "plugin"
+  },
+  "homepage": "https://github.com/pyrevo/paseo-openghost#readme",
+  "bugs": {
+    "url": "https://github.com/pyrevo/paseo-openghost/issues"
+  },
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "openghost",
+    "data-science",
+    "charts",
+    "visualization",
+    "study"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
+    "LICENSE",
     "index.client.ts",
     "index.client.tsx",
     "index.server.ts",
