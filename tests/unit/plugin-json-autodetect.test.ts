@@ -125,6 +125,28 @@ describe("detectOpenGhostJson", () => {
       ),
       "interactive",
     );
+
+    assert.equal(
+      detectOpenGhostJson(
+        JSON.stringify({
+          title: "Sigmoid curve",
+          params: [{ name: "k", label: "k", min: 0.5, max: 5, default: 1 }],
+          plot: {
+            xMin: -5,
+            xMax: 5,
+            curves: [{ name: "σ(x)", expression: "1 / (1 + exp(-k * x))" }],
+          },
+          outputs: [
+            {
+              label: "Slope",
+              expression: "k / 4",
+              thresholds: [{ min: 0.5, label: "Steep", tone: "warning" }],
+            },
+          ],
+        }),
+      ),
+      "interactive",
+    );
   });
 
   it("returns null for normal JSON, unknown extra keys, ambiguous objects, and invalid JSON", () => {

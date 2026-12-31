@@ -9,9 +9,15 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import type { SeriesColor } from "../../shared/chart.ts";
-import type { InteractiveParam, InteractiveSpec } from "../../shared/interactive.ts";
-import { formatNumber } from "../lib/chart-math.ts";
+import type {
+  InteractiveParam,
+  InteractiveSpec,
+  ThresholdTone,
+} from "../../shared/interactive.ts";
+import { formatNumber, normalizeAxis } from "../lib/chart-math.ts";
 import {
+  compileInteractivePlot,
+  computeInteractivePlot,
   computeInteractiveState,
   getDefaultParamValues,
   paramValueToRatio,
@@ -43,6 +49,288 @@ function resolveColor(
     case "muted":
       return theme.colors.foregroundMuted;
   }
+}
+
+function resolveThresholdColor(
+  tone: ThresholdTone,
+  theme: PluginCodeBlockRenderInput["theme"],
+): string {
+  switch (tone) {
+    case "accent":
+      return theme.colors.accent;
+    case "success":
+      return theme.colors.statusSuccess;
+    case "warning":
+      return theme.colors.statusWarning;
+    case "danger":
+      return theme.colors.statusDanger;
+    case "neutral":
+      return theme.colors.foregroundMuted;
+  }
+}
+
+function InteractivePlotView({
+  spec,
+  values,
+  theme,
+  compact,
+}: {
+  spec: InteractiveSpec;
+  values: Readonly<Record<string, number>>;
+  theme: PluginCodeBlockRenderInput["theme"];
+  compact: boolean;
+}) {
+  const [plotWidth, setPlotWidth] = useState(compact ? 290 : 520);
+  const plotHeight = compact ? 170 : 210;
+  const plotSpec = spec.plot;
+  const compiledPlot = useMemo(() => compileInteractivePlot(spec), [spec]);
+  const plot = useMemo(
+    () => computeInteractivePlot(spec, values, plotWidth, plotHeight, undefined, compiledPlot),
+    [spec, values, plotWidth, plotHeight, compiledPlot],
+  );
+
+  if (!plotSpec) return null;
+
+  const fontSm = theme.fontSize?.sm ?? 12;
+  const fontXs = clampFontSize(fontSm - 1);
+  const { padding } = plot;
+  const innerWidth = Math.max(1, plotWidth - padding.left - padding.right);
+  const innerHeight = Math.max(1, plotHeight - padding.top - padding.bottom);
+  const visibleXTicks = (() => {
+    const minSpacing = 44;
+    const kept: number[] = [];
+    let lastPx = -Infinity;
+    for (let i = 0; i < plot.xTicks.length; i += 1) {
+      const tick = plot.xTicks[i];
+      if (tick === undefined) continue;
+      const px = normalizeAxis(tick, plot.xMin, plot.xMax) * innerWidth;
+      const isLast = i === plot.xTicks.length - 1;
+      if (isLast && kept.length > 0 && px - lastPx < minSpacing) {
+        if (kept.length > 1) kept.pop();
+        kept.push(tick);
+        lastPx = px;
+      } else if (px - lastPx >= minSpacing) {
+        kept.push(tick);
+        lastPx = px;
+      }
+    }
+    return kept;
+  })();
+  const markerText =
+    plot.marker && plot.marker.points.length > 0
+      ? `${plotSpec.xVar ?? "x"} = ${plot.marker.formattedX} → ${plot.marker.points.map((p) => `${p.name}: ${p.formattedY}`).join(" · ")}`
+      : null;
+
+  return (
+    <View style={{ gap: 6 }}>
+      {plot.curves.length > 1 ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+          {plot.curves.map((curve, idx) => (
+            <View
+              key={`icurve-legend-${idx}-${curve.name}`}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              <View
+                style={{
+                  width: 12,
+                  height: 2,
+                  borderRadius: 1,
+                  backgroundColor: resolveColor(curve.color, theme),
+                }}
+              />
+              <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>{curve.name}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {plotSpec.yLabel ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
+          {plotSpec.yLabel}
+        </Text>
+      ) : null}
+
+      <View
+        accessibilityLabel={plotSpec.yLabel ? `Interactive curve plot: ${plotSpec.yLabel}` : "Interactive curve plot"}
+        onLayout={(event) => {
+          const measured = Math.floor(event.nativeEvent.layout.width);
+          if (measured > 60 && Math.abs(measured - plotWidth) > 4) {
+            setPlotWidth(measured);
+          }
+        }}
+        style={{ height: plotHeight, width: "100%" }}
+      >
+        {plot.yTicks.map((tick, tIdx) => {
+          const norm = normalizeAxis(tick, plot.yMin, plot.yMax);
+          const top = padding.top + (1 - norm) * innerHeight;
+          return (
+            <View
+              key={`iytick-${tIdx}-${tick}`}
+              pointerEvents="none"
+              style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+            >
+              <View
+                style={{
+                  position: "absolute",
+                  left: padding.left,
+                  right: padding.right,
+                  top,
+                  height: 1,
+                  backgroundColor: theme.colors.border,
+                  opacity: 0.45,
+                }}
+              />
+              <Text
+                numberOfLines={1}
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  width: padding.left - 8,
+                  top: top - 7,
+                  textAlign: "right",
+                  color: theme.colors.foregroundMuted,
+                  fontSize: fontXs,
+                }}
+              >
+                {formatNumber(tick)}
+              </Text>
+            </View>
+          );
+        })}
+
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden" }}
+        >
+          {plot.curves.map((curve, cIdx) => {
+            const color = resolveColor(curve.color, theme);
+            return (
+              <View
+                key={`icurve-${cIdx}-${curve.name}`}
+                style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
+              >
+                {curve.segments.map((seg, sIdx) => {
+                  const midX = (seg.x1 + seg.x2) / 2;
+                  const midY = (seg.y1 + seg.y2) / 2;
+                  return (
+                    <View
+                      key={`iseg-${sIdx}`}
+                      style={{
+                        position: "absolute",
+                        left: midX - seg.length / 2,
+                        top: midY - 1,
+                        width: seg.length,
+                        height: 2,
+                        backgroundColor: color,
+                        transform: [{ rotate: `${seg.angleDeg}deg` }],
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            );
+          })}
+
+          {plot.marker ? (
+            <View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}>
+              <View
+                style={{
+                  position: "absolute",
+                  left: plot.marker.px - 0.5,
+                  top: padding.top,
+                  height: innerHeight,
+                  width: 1,
+                  backgroundColor: theme.colors.foregroundMuted,
+                  opacity: 0.7,
+                }}
+              />
+              {plot.marker.points.map((pt, pIdx) => (
+                <View
+                  key={`imarker-pt-${pIdx}-${pt.name}`}
+                  style={{
+                    position: "absolute",
+                    left: plot.marker!.px - 4,
+                    top: pt.py - 4,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: resolveColor(pt.color, theme),
+                    borderWidth: 1.5,
+                    borderColor: theme.colors.surface0,
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        {!plot.hasFinitePoints ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: padding.left,
+              right: padding.right,
+              top: padding.top,
+              height: innerHeight,
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm, fontStyle: "italic" }}>
+              No finite points in current range
+            </Text>
+          </View>
+        ) : null}
+
+        {visibleXTicks.map((tick, tIdx) => {
+          const norm = normalizeAxis(tick, plot.xMin, plot.xMax);
+          const left = padding.left + norm * innerWidth;
+          return (
+            <Text
+              key={`ixtick-${tIdx}-${tick}`}
+              numberOfLines={1}
+              style={{
+                position: "absolute",
+                left: Math.max(0, Math.min(plotWidth - 44, left - 22)),
+                width: 44,
+                top: plotHeight - padding.bottom + 6,
+                textAlign: "center",
+                color: theme.colors.foregroundMuted,
+                fontSize: fontXs,
+              }}
+            >
+              {formatNumber(tick)}
+            </Text>
+          );
+        })}
+      </View>
+
+      {plotSpec.xLabel || markerText ? (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          {markerText ? (
+            <Text
+              style={{
+                color: theme.colors.foregroundMuted,
+                fontSize: fontXs,
+                fontFamily: resolveMathFontFamily(markerText),
+                flexShrink: 1,
+              }}
+            >
+              {markerText}
+            </Text>
+          ) : (
+            <View />
+          )}
+          {plotSpec.xLabel ? (
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
+              {plotSpec.xLabel}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 function resolveMathFontFamily(formatted: string): string | undefined {
@@ -227,9 +515,11 @@ function ParamSlider({
 function InteractiveContent({
   spec,
   theme,
+  compact,
 }: {
   spec: InteractiveSpec;
   theme: PluginCodeBlockRenderInput["theme"];
+  compact: boolean;
 }) {
   const defaults = useMemo(() => getDefaultParamValues(spec), [spec]);
   const [values, setValues] = useState<Record<string, number>>(defaults);
@@ -247,6 +537,10 @@ function InteractiveContent({
 
   return (
     <View style={{ gap: 12 }}>
+      {spec.plot ? (
+        <InteractivePlotView spec={spec} values={values} theme={theme} compact={compact} />
+      ) : null}
+
       {computed.bars.length > 0 ? (
         <View style={{ gap: 8 }}>
           {computed.bars.map((bar, idx) => {
@@ -418,8 +712,20 @@ function InteractiveContent({
           const resultColor = isUndefined
             ? theme.colors.statusWarning
             : resolveColor(output.color, theme);
+          const badgeColor = output.threshold
+            ? resolveThresholdColor(output.threshold.tone, theme)
+            : null;
           return (
-            <View key={`iout-${idx}-${output.label}`} style={{ gap: 2 }}>
+            <View
+              key={`iout-${idx}-${output.label}`}
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 8,
+              }}
+            >
               {output.formattedFormula ? (
                 <Text
                   selectable
@@ -429,6 +735,7 @@ function InteractiveContent({
                     lineHeight: Math.round(fontBase * 1.5),
                     fontFamily: resolveMathFontFamily(output.formattedFormula),
                     fontWeight: "600",
+                    flexShrink: 1,
                   }}
                 >
                   {output.formattedFormula}
@@ -436,7 +743,7 @@ function InteractiveContent({
                   <Text style={{ color: resultColor }}>{output.formattedValue}</Text>
                 </Text>
               ) : (
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexShrink: 1 }}>
                   <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm, flexShrink: 1 }}>
                     {output.label}
                   </Text>
@@ -453,6 +760,28 @@ function InteractiveContent({
                   </Text>
                 </View>
               )}
+              {output.threshold && badgeColor ? (
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: badgeColor,
+                    backgroundColor: theme.colors.surface1,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: badgeColor,
+                      fontSize: fontXs,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {output.threshold.label}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -520,7 +849,7 @@ export function InteractiveBlock({ input }: { input: PluginCodeBlockRenderInput 
       theme={input.theme}
       compact={input.layout.compact}
     >
-      <InteractiveContent key={input.code} spec={spec} theme={input.theme} />
+      <InteractiveContent key={input.code} spec={spec} theme={input.theme} compact={input.layout.compact} />
     </BlockFrame>
   );
 }

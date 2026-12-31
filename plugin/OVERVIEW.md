@@ -11,7 +11,7 @@ The plugin registers six fenced code-block renderers inside Markdown messages:
 - `openghost-table` (alias `og-table`): searchable, sortable data tables with nested scrolling, numeric column summaries, and row detail inspection.
 - `openghost-trace` (alias `og-trace`): step-by-step code execution walkthroughs highlighting the active line, changed variables, call stack frames, and output.
 - `openghost-explain` (alias `og-explain`): lightweight study cards containing a summary, intuition callout, Unicode-formatted formula with symbol legend, conceptual flow with highlighted start and end nodes, takeaways, and common pitfalls.
-- `openghost-interactive` (alias `og-sim`): explorable parameter sandboxes with sliders and steppers, preset pills, dynamic comparison bars, and live-evaluated math formulas powered by a safe pure recursive-descent parser (no `eval`).
+- `openghost-interactive` (alias `og-sim`): explorable parameter sandboxes with live parametric curves (plus optional `markerX`), sliders and steppers, preset pills, dynamic comparison bars, live-evaluated math formulas powered by a safe pure recursive-descent parser (no `eval`), and threshold verdict badges.
 
 Every block provides a toggle between the visual view and raw JSON source. While an agent is still streaming an unclosed fence, a streaming state is shown; if a message ends with an unclosed fence or invalid JSON, the plugin displays a clear error banner alongside the scrollable raw source.
 

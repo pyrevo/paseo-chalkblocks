@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  computeInteractivePlot,
   computeInteractiveState,
   getDefaultParamValues,
   paramValueToRatio,
@@ -226,5 +227,480 @@ describe("parseInteractiveBlock and computeInteractiveState", () => {
       }),
     );
     assert.equal(emptyPreset.ok, false);
+  });
+});
+
+describe("output thresholds", () => {
+  it("resolves first-match-wins threshold badges with open-ended and inclusive bounds", () => {
+    const parsed = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Shrinkage verdict",
+        params: [{ name: "lam", label: "λ", min: 0, max: 5, default: 0, step: 0.5 }],
+        outputs: [
+          {
+            label: "Shrinkage factor",
+            expression: "1 / (1 + lam)",
+            precision: 2,
+            thresholds: [
+              { min: 0.75, label: "Light shrinkage", tone: "warning" },
+              { min: 0.35, max: 0.75, label: "Balanced", tone: "success" },
+              { max: 0.35, label: "Heavy shrinkage", tone: "danger" },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    // 1 / 1 = 1.00 >= 0.75 -> Light
+    assert.deepEqual(computeInteractiveState(parsed.value, { lam: 0 }).outputs[0]?.threshold, {
+      label: "Light shrinkage",
+      tone: "warning",
+    });
+    // Boundary 1 / (1 + 1/3) = 0.75 matches first rule (>= 0.75)
+    assert.deepEqual(computeInteractiveState(parsed.value, { lam: 1 / 3 }).outputs[0]?.threshold, {
+      label: "Light shrinkage",
+      tone: "warning",
+    });
+    // 1 / (1 + 1) = 0.50 -> Balanced
+    assert.deepEqual(computeInteractiveState(parsed.value, { lam: 1 }).outputs[0]?.threshold, {
+      label: "Balanced",
+      tone: "success",
+    });
+    // 1 / (1 + 4) = 0.20 <= 0.35 -> Heavy
+    assert.deepEqual(computeInteractiveState(parsed.value, { lam: 4 }).outputs[0]?.threshold, {
+      label: "Heavy shrinkage",
+      tone: "danger",
+    });
+  });
+
+  it("omits threshold badge when output is null and rejects invalid threshold definitions", () => {
+    const divZero = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Guard",
+        params: [{ name: "d", label: "d", min: -2, max: 2, default: 0 }],
+        outputs: [
+          {
+            label: "Inv",
+            expression: "1 / d",
+            thresholds: [{ min: 0, label: "Positive", tone: "success" }],
+          },
+        ],
+      }),
+    );
+    assert.equal(divZero.ok, true);
+    if (!divZero.ok) return;
+    assert.equal(computeInteractiveState(divZero.value, { d: 0 }).outputs[0]?.threshold, undefined);
+
+    const emptyBound = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Bad",
+        params: [{ name: "x", label: "X", min: 0, max: 1, default: 0.5 }],
+        outputs: [
+          {
+            label: "Y",
+            expression: "x",
+            thresholds: [{ label: "No bounds", tone: "neutral" }],
+          },
+        ],
+      }),
+    );
+    assert.equal(emptyBound.ok, false);
+
+    const inverted = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Bad",
+        params: [{ name: "x", label: "X", min: 0, max: 1, default: 0.5 }],
+        outputs: [
+          {
+            label: "Y",
+            expression: "x",
+            thresholds: [{ min: 0.8, max: 0.2, label: "Inverted", tone: "danger" }],
+          },
+        ],
+      }),
+    );
+    assert.equal(inverted.ok, false);
+  });
+});
+
+describe("live parametric curves (plot)", () => {
+  it("parses sigmoid multi-curve spec and updates plot curves and markerX dynamically", () => {
+    const parsed = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Logistic Sigmoid",
+        params: [
+          { name: "k", label: "Steepness (k)", min: 0.5, max: 5, default: 1, step: 0.5 },
+          { name: "x0", label: "Midpoint (x0)", min: -4, max: 4, default: 0, step: 0.5 },
+        ],
+        plot: {
+          xVar: "x",
+          xMin: -5,
+          xMax: 5,
+          steps: 20,
+          xLabel: "z",
+          yLabel: "σ(z)",
+          yMin: 0,
+          yMax: 1,
+          markerX: "x0",
+          curves: [
+            { name: "Sigmoid", expression: "1 / (1 + exp(-k * (x - x0)))", color: "accent" },
+            { name: "Baseline", expression: "0.5", color: "muted" },
+          ],
+        },
+        outputs: [{ label: "At midpoint", expression: "1 / (1 + exp(-k * (x0 - x0)))", precision: 2 }],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    const plotA = computeInteractivePlot(parsed.value, { k: 1, x0: 0 }, 420, 200);
+    assert.equal(plotA.hasFinitePoints, true);
+    assert.equal(plotA.curves.length, 2);
+    assert.equal(plotA.curves[0]?.samples[0]?.x, -5);
+    assert.equal(plotA.curves[0]?.samples[plotA.curves[0].samples.length - 1]?.x, 5);
+    assert.equal(plotA.curves[0]?.segments.length, 20);
+    assert.ok(plotA.marker);
+    assert.equal(plotA.marker?.x, 0);
+    assert.equal(plotA.marker?.points.length, 2);
+    assert.equal(plotA.marker?.points[0]?.yValue, 0.5);
+
+    const plotB = computeInteractivePlot(parsed.value, { k: 4, x0: 2 }, 420, 200);
+    assert.equal(plotB.marker?.x, 2);
+    const valAtX1A = plotA.curves[0]?.samples.find((p) => p.x === 1)?.y ?? null;
+    const valAtX1B = plotB.curves[0]?.samples.find((p) => p.x === 1)?.y ?? null;
+    assert.ok(valAtX1A !== null && valAtX1B !== null && valAtX1A > valAtX1B);
+
+    // Out-of-range marker is omitted cleanly
+    const parsedOutMarker = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Out marker",
+        params: [{ name: "m", label: "m", min: -10, max: 10, default: 9 }],
+        plot: {
+          xMin: 0,
+          xMax: 4,
+          markerX: "m",
+          curves: [{ name: "Linear", expression: "x" }],
+        },
+        outputs: [{ label: "M", expression: "m" }],
+      }),
+    );
+    assert.equal(parsedOutMarker.ok, true);
+    if (!parsedOutMarker.ok) return;
+    assert.equal(computeInteractivePlot(parsedOutMarker.value, { m: 9 }, 400, 180).marker, null);
+  });
+
+  it("breaks segments at singularities and clips segments strictly to explicit [yMin, yMax]", () => {
+    const parsed = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Reciprocal",
+        params: [{ name: "a", label: "Scale", min: 1, max: 2, default: 1 }],
+        plot: {
+          xMin: -2,
+          xMax: 2,
+          steps: 4, // hits x = -2, -1, 0 (null!), 1, 2
+          yMin: -1.5,
+          yMax: 1.5,
+          curves: [{ name: "a/x", expression: "a / x" }],
+        },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    const layout = computeInteractivePlot(parsed.value, { a: 1 }, 400, 200);
+    const curve = layout.curves[0];
+    assert.ok(curve);
+    assert.equal(curve.samples[2]?.y, null);
+    // Only segments [-2 -> -1] and [1 -> 2] remain; neither crosses x = 0
+    assert.equal(curve.segments.length, 2);
+
+    // Clipping test: y = x on [-10, 10] with yMin=-2, yMax=2 -> endpoints stay inside plot box
+    const clipParsed = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Clipped line",
+        params: [{ name: "s", label: "Slope", min: 1, max: 2, default: 1 }],
+        plot: {
+          xMin: -10,
+          xMax: 10,
+          steps: 4,
+          yMin: -2,
+          yMax: 2,
+          curves: [{ name: "sx", expression: "s * x" }],
+        },
+        outputs: [{ label: "s", expression: "s" }],
+      }),
+    );
+    assert.equal(clipParsed.ok, true);
+    if (!clipParsed.ok) return;
+
+    const clipLayout = computeInteractivePlot(clipParsed.value, { s: 1 }, 400, 200);
+    const topBound = clipLayout.padding.top - 1e-6;
+    const bottomBound = 200 - clipLayout.padding.bottom + 1e-6;
+    const segs = clipLayout.curves[0]?.segments ?? [];
+    assert.ok(segs.length >= 1);
+    for (const seg of segs) {
+      assert.ok(seg.y1 >= topBound && seg.y1 <= bottomBound, `y1 out of bounds: ${seg.y1}`);
+      assert.ok(seg.y2 >= topBound && seg.y2 <= bottomBound, `y2 out of bounds: ${seg.y2}`);
+    }
+
+    // All-null curve reports hasFinitePoints: false
+    const allNullParsed = parseInteractiveBlock(
+      JSON.stringify({
+        title: "All null",
+        params: [{ name: "p", label: "p", min: 1, max: 2, default: 1 }],
+        plot: {
+          xMin: 1,
+          xMax: 5,
+          steps: 4,
+          curves: [{ name: "sqrt_neg", expression: "sqrt(-x)" }],
+        },
+        outputs: [{ label: "p", expression: "p" }],
+      }),
+    );
+    assert.equal(allNullParsed.ok, true);
+    if (!allNullParsed.ok) return;
+    assert.equal(
+      computeInteractivePlot(allNullParsed.value, { p: 1 }, 400, 200).hasFinitePoints,
+      false,
+    );
+  });
+
+  it("rejects invalid plot bounds, reserved/colliding xVar, bad steps, dup curves, and xVar in markerX", () => {
+    const cases: Array<[string, Record<string, unknown>]> = [
+      [
+        "xMax <= xMin",
+        {
+          title: "Bad X",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xMin: 5, xMax: 5, curves: [{ name: "c", expression: "x" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "yMax <= yMin",
+        {
+          title: "Bad Y",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xMin: 0, xMax: 1, yMin: 2, yMax: 1, curves: [{ name: "c", expression: "x" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "reserved xVar",
+        {
+          title: "Bad xVar",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xVar: "pi", xMin: 0, xMax: 1, curves: [{ name: "c", expression: "a" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "xVar collides with param",
+        {
+          title: "Collision",
+          params: [{ name: "x", label: "x", min: 0, max: 1, default: 0.5 }],
+          plot: { xVar: "x", xMin: 0, xMax: 1, curves: [{ name: "c", expression: "x" }] },
+          outputs: [{ label: "x", expression: "x" }],
+        },
+      ],
+      [
+        "duplicate curve names",
+        {
+          title: "Dup curves",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: {
+            xMin: 0,
+            xMax: 1,
+            curves: [
+              { name: "C", expression: "x" },
+              { name: "C", expression: "x * 2" },
+            ],
+          },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "steps > 60",
+        {
+          title: "Too many steps",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xMin: 0, xMax: 1, steps: 61, curves: [{ name: "c", expression: "x" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "steps < 4",
+        {
+          title: "Too few steps",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xMin: 0, xMax: 1, steps: 3, curves: [{ name: "c", expression: "x" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "unknown var in curve",
+        {
+          title: "Unknown curve var",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xMin: 0, xMax: 1, curves: [{ name: "c", expression: "x + nope" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+      [
+        "xVar used in markerX",
+        {
+          title: "Bad markerX",
+          params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.5 }],
+          plot: { xMin: 0, xMax: 1, markerX: "x", curves: [{ name: "c", expression: "x" }] },
+          outputs: [{ label: "a", expression: "a" }],
+        },
+      ],
+    ];
+
+    for (const [label, payload] of cases) {
+      assert.equal(parseInteractiveBlock(JSON.stringify(payload)).ok, false, `Expected rejection for: ${label}`);
+    }
+  });
+
+  it("handles single-sided y bounds, overflowing dy clipping, huge constants, odd-step poles, and tiny domains", () => {
+    // 1. Single-sided yMin with normal curve keeps ticks strictly inside [yMin, yMax]
+    const yMinOnly = parseInteractiveBlock(
+      JSON.stringify({
+        title: "yMin only",
+        params: [{ name: "a", label: "a", min: 0, max: 1, default: 0.2 }],
+        plot: { xMin: 0, xMax: 1.6, steps: 4, yMin: 0.2, curves: [{ name: "c", expression: "a + x" }] },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(yMinOnly.ok, true);
+    if (!yMinOnly.ok) return;
+    const yMinLayout = computeInteractivePlot(yMinOnly.value, { a: 0.2 }, 400, 200);
+    assert.ok(yMinLayout.yMax > yMinLayout.yMin);
+    for (const t of yMinLayout.yTicks) {
+      assert.ok(t >= yMinLayout.yMin - 1e-9 && t <= yMinLayout.yMax + 1e-9, `yTick out of range: ${t}`);
+    }
+
+    // 2. Single-sided yMax below all curve values never swaps/overrides explicit yMax
+    const yMaxBelow = parseInteractiveBlock(
+      JSON.stringify({
+        title: "yMax below",
+        params: [{ name: "a", label: "a", min: 0, max: 1, default: 1 }],
+        plot: { xMin: 0, xMax: 1, steps: 4, yMax: 5, curves: [{ name: "c", expression: "10" }] },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(yMaxBelow.ok, true);
+    if (!yMaxBelow.ok) return;
+    const yMaxBelowLayout = computeInteractivePlot(yMaxBelow.value, { a: 1 }, 400, 200);
+    assert.equal(yMaxBelowLayout.yMax, 5);
+    assert.ok(yMaxBelowLayout.yMin < yMaxBelowLayout.yMax);
+
+    // 3. All-null curve with single-sided yMin never inverts axis
+    const nullYMin = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Null yMin",
+        params: [{ name: "a", label: "a", min: 0, max: 1, default: 1 }],
+        plot: { xMin: 1, xMax: 4, steps: 4, yMin: 5, curves: [{ name: "c", expression: "sqrt(-x)" }] },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(nullYMin.ok, true);
+    if (!nullYMin.ok) return;
+    const nullYMinLayout = computeInteractivePlot(nullYMin.value, { a: 1 }, 400, 200);
+    assert.ok(nullYMinLayout.yMax > nullYMinLayout.yMin);
+
+    // 4. Overflowing dy clipping produces finite segments inside bounds (never NaN)
+    const hugeJump = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Huge jump",
+        params: [{ name: "a", label: "a", min: 1, max: 2, default: 1 }],
+        plot: {
+          xMin: -1,
+          xMax: 1,
+          steps: 5,
+          yMin: -10,
+          yMax: 10,
+          curves: [{ name: "sgn", expression: "sign(x) * 1e308" }],
+        },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(hugeJump.ok, true);
+    if (!hugeJump.ok) return;
+    const hugeJumpLayout = computeInteractivePlot(hugeJump.value, { a: 1 }, 400, 200);
+    for (const seg of hugeJumpLayout.curves[0]?.segments ?? []) {
+      assert.ok(Number.isFinite(seg.y1) && Number.isFinite(seg.y2) && Number.isFinite(seg.length));
+    }
+
+    // 5. Constant huge curve does not collapse to [0, 1] or emit NaN segments
+    const hugeConst = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Huge const",
+        params: [{ name: "a", label: "a", min: 1, max: 2, default: 1 }],
+        plot: { xMin: 0, xMax: 1, steps: 4, curves: [{ name: "c", expression: "1.6e308" }] },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(hugeConst.ok, true);
+    if (!hugeConst.ok) return;
+    const hugeConstLayout = computeInteractivePlot(hugeConst.value, { a: 1 }, 400, 200);
+    assert.ok(hugeConstLayout.yMin > 1e307);
+    for (const seg of hugeConstLayout.curves[0]?.segments ?? []) {
+      assert.ok(Number.isFinite(seg.y1) && Number.isFinite(seg.y2) && Number.isFinite(seg.length));
+    }
+
+    // 6. Odd-step pole straddling opposite bounds skips spurious cross-asymptote segment
+    const oddPole = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Odd pole",
+        params: [{ name: "a", label: "a", min: 1, max: 2, default: 1 }],
+        plot: {
+          xMin: -2,
+          xMax: 2,
+          steps: 41,
+          yMin: -5,
+          yMax: 5,
+          curves: [{ name: "inv", expression: "a / x" }],
+        },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(oddPole.ok, true);
+    if (!oddPole.ok) return;
+    const oddPoleLayout = computeInteractivePlot(oddPole.value, { a: 1 }, 400, 200);
+    assert.equal(
+      oddPoleLayout.curves[0]?.segments.some((seg) => seg.x1 < 215 && seg.x2 > 215 && Math.abs(seg.angleDeg) > 80),
+      false,
+      "Expected no vertical cross-asymptote segment connecting -y to +y across x = 0",
+    );
+
+    // 7. Tiny domain keeps ticks inside [xMin, xMax] and [yMin, yMax]
+    const tinyDomain = parseInteractiveBlock(
+      JSON.stringify({
+        title: "Tiny domain",
+        params: [{ name: "a", label: "a", min: 0, max: 1, default: 1 }],
+        plot: {
+          xMin: 0,
+          xMax: 1.1e-13,
+          steps: 4,
+          yMin: 0,
+          yMax: 1.1e-13,
+          curves: [{ name: "id", expression: "x" }],
+        },
+        outputs: [{ label: "a", expression: "a" }],
+      }),
+    );
+    assert.equal(tinyDomain.ok, true);
+    if (!tinyDomain.ok) return;
+    const tinyLayout = computeInteractivePlot(tinyDomain.value, { a: 1 }, 400, 200);
+    for (const t of tinyLayout.xTicks) {
+      assert.ok(t >= 0 && t <= 1.1e-13 + 1e-20, `xTick outside tiny domain: ${t}`);
+    }
+    for (const t of tinyLayout.yTicks) {
+      assert.ok(t >= 0 && t <= 1.1e-13 + 1e-20, `yTick outside tiny domain: ${t}`);
+    }
   });
 });

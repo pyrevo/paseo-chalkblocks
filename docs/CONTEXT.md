@@ -297,6 +297,32 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Cycle 7 — `openghost-interactive` 2.0: Live Parametric Curves & Threshold Badges
+
+- **Date**: 2026-12-31
+- **Issue**: [#20](https://github.com/pyrevo/paseo-openghost/issues/20)
+- **Branch**: `feat/cycle-7-interactive-curves-thresholds`
+
+### Decisions & Rationale
+
+1. **Reusable compiled AST (`compileExpression` in `expr-eval.ts`)**  
+   *Why*: Curves evaluate 40–60 samples per slider tick. Parsing once and reusing the AST avoids repeated tokenization/parsing while preserving length, token, depth, arity, and zero-`eval` guarantees.
+2. **Backwards-compatible `plot` and `outputs[].thresholds`**  
+   *Why*: Both additions are strictly optional so all existing `v0.2.0` `openghost-interactive` blocks keep rendering unchanged. `xVar` collisions with `params`, reserved names, inverted bounds, and `xVar` usage in `markerX` are rejected at parse time.
+3. **1D parametric clipping & singularity gap breaks**  
+   *Why*: Curves like `1 / x` or `log(x)` produce `null` singularities or large asymptote jumps; breaking segments at `null` and clipping against explicit `[yMin, yMax]` keeps every rendered segment cleanly inside the plot bounds without spurious cross-asymptote lines.
+4. **Keep `plugin/package.json` at `0.2.0` until next release prep**  
+   *Why*: Tag `v0.2.0` (`5dff47c`) was just cut on `main`; bumping to `0.3.0` waits for Cycle 7 merge and any follow-up screenshot/slide update.
+
+### Adversarial Review Outcomes (Cycle 7)
+
+- Hardened `resolvePlotYBounds` for single-sided `yMin`/`yMax`, out-of-range explicit bounds, all-null curves, and float64 extremes (`±1e308`), filtering ticks with span-relative epsilon instead of hardcoded `1e-12`.
+- Hardened `clipSegmentToYBounds` against overflowing `dy` (`-1e308` to `+1e308` scaling), snapped clipped Y endpoints directly to `lo`/`hi`, and added a pole-jump heuristic skipping segments that straddle both clipped bounds with `|dy| > 2 * ySpan` (e.g., `1/x` with odd `steps`).
+- Exported `compileInteractivePlot` and memoized it in `InteractivePlotView`, reused a single mutable `sampleScope` across samples, used `resolveMathFontFamily` on marker readouts for Android combining-diacritic safety, centered the marker hairline at `px - 0.5`, gave `yTicks` wrappers explicit absolute bounds, and culled overlapping `xTicks` on compact mobile widths.
+- Simplified preset value lookup in the `README.md` contract test and added regression tests for single-sided bounds, overflowing `dy` clipping, huge constants, odd-step poles, and tiny domains.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-openghost-catalog.json`) listing OpenGhost capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

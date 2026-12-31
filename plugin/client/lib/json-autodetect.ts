@@ -35,6 +35,7 @@ const INTERACTIVE_KEYS = new Set([
   "title",
   "subtitle",
   "params",
+  "plot",
   "bars",
   "outputs",
   "presets",

@@ -17,7 +17,7 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 | `openghost-table` | `og-table` | Card | Searchable, sortable tables with nested scrolling, unrounded overflow-safe numeric summaries, and row detail inspector. |
 | `openghost-trace` | `og-trace` | Card | Step-by-step code execution walkthrough highlighting active line, changed variables, call stack, and output (side-by-side on desktop, stacked on mobile). |
 | `openghost-explain` | `og-explain` | Editorial | Lightweight study cards with summary, intuition callout, Unicode-formatted formula + legend, highlighted flow diagram, takeaways, and pitfalls. |
-| `openghost-interactive` | `og-sim` | Editorial | Explorable parameter sandboxes with sliders/steppers, preset pills, dynamic comparison bars, and live-evaluated formulas (safe recursive-descent parser, zero `eval`). |
+| `openghost-interactive` | `og-sim` | Editorial | Explorable parameter sandboxes with live parametric curves (with optional `markerX`), sliders/steppers, preset pills, dynamic comparison bars, live-evaluated formulas (safe recursive-descent parser, zero `eval`), and threshold verdict badges. |
 
 **Security & platform posture**:
 - Zero third-party runtime plugin dependencies; zero shell commands, file I/O, network calls, or custom RPCs on the daemon.
@@ -74,6 +74,19 @@ plus a compact openghost-flow showing the training pipeline. Do not edit any fil
   "params": [
     { "name": "lambda", "label": "Penalty (λ)", "min": 0, "max": 4, "default": 1, "step": 0.25 }
   ],
+  "plot": {
+    "xMin": 0,
+    "xMax": 4,
+    "steps": 32,
+    "xLabel": "λ",
+    "yLabel": "β̂_ridge / β̂_OLS",
+    "yMin": 0,
+    "yMax": 1,
+    "markerX": "lambda",
+    "curves": [
+      { "name": "Shrinkage", "expression": "1 / (1 + x)", "color": "accent" }
+    ]
+  },
   "bars": [
     { "label": "OLS estimate", "value": 1, "max": 1, "precision": 2, "color": "muted" },
     { "label": "Ridge estimate", "value": "1 / (1 + lambda)", "max": 1, "precision": 2, "color": "accent" }
@@ -84,7 +97,12 @@ plus a compact openghost-flow showing the training pipeline. Do not edit any fil
       "expression": "1 / (1 + lambda)",
       "formula": "\\frac{1}{1 + {{lambda}}}",
       "precision": 3,
-      "color": "accent"
+      "color": "accent",
+      "thresholds": [
+        { "min": 0.75, "label": "Light shrinkage", "tone": "warning" },
+        { "min": 0.35, "max": 0.75, "label": "Balanced", "tone": "success" },
+        { "max": 0.35, "label": "Strong shrinkage", "tone": "danger" }
+      ]
     }
   ],
   "presets": [

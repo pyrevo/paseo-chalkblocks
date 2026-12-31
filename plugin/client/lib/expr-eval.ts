@@ -383,14 +383,33 @@ function evalNode(node: ExprNode, scope: Readonly<Record<string, number>>): numb
   return Object.is(result, -0) ? 0 : result;
 }
 
+export interface CompiledExpression {
+  evaluate: (scope: Readonly<Record<string, number>>) => number | null;
+}
+
+export function compileExpression(
+  expr: string,
+  allowedVars?: ReadonlySet<string>,
+): { ok: true; compiled: CompiledExpression } | { ok: false; error: string } {
+  const tokenized = tokenize(expr);
+  if (!tokenized.ok) return tokenized;
+  const parsed = new ExprParser(tokenized.tokens, allowedVars ?? null).parse();
+  if (!parsed.ok) return parsed;
+  const ast = parsed.node;
+  return {
+    ok: true,
+    compiled: {
+      evaluate: (scope) => evalNode(ast, scope),
+    },
+  };
+}
+
 export function validateExpression(
   expr: string,
   allowedVars: ReadonlySet<string>,
 ): { ok: true } | { ok: false; error: string } {
-  const tokenized = tokenize(expr);
-  if (!tokenized.ok) return tokenized;
-  const parsed = new ExprParser(tokenized.tokens, allowedVars).parse();
-  if (!parsed.ok) return parsed;
+  const compiled = compileExpression(expr, allowedVars);
+  if (!compiled.ok) return compiled;
   return { ok: true };
 }
 
@@ -398,11 +417,9 @@ export function evaluateExpression(
   expr: string,
   scope: Readonly<Record<string, number>>,
 ): number | null {
-  const tokenized = tokenize(expr);
-  if (!tokenized.ok) return null;
-  const parsed = new ExprParser(tokenized.tokens, null).parse();
-  if (!parsed.ok) return null;
-  return evalNode(parsed.node, scope);
+  const compiled = compileExpression(expr);
+  if (!compiled.ok) return null;
+  return compiled.compiled.evaluate(scope);
 }
 
 export function substituteFormulaTemplate(
