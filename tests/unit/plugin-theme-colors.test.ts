@@ -6,6 +6,7 @@ import {
   pickReadableTextColor,
   resolveChromeAccent,
   resolveHeatmapCellStyle,
+  resolveReferenceLineColor,
   resolveSeriesColor,
   resolveThresholdColor,
   sampleHeatmapLegend,
@@ -183,6 +184,21 @@ describe("resolveSeriesColor (Layer 2 scientific categorical palette)", () => {
     }
 
     assert.notEqual(resolveSeriesColor("accent", dark), resolveSeriesColor("accent", light));
+  });
+
+  it("resolves reference line colors from Layer 2 palette and foregroundMuted independently of host accent", () => {
+    const darkMono = makeTheme({ accent: "#ffffff", foregroundMuted: "#a1a1aa" }, "dark");
+    const darkGreen = makeTheme({ accent: "#22c55e", foregroundMuted: "#a1a1aa" }, "dark");
+    const lightMono = makeTheme({ surface0: "#ffffff", accent: "#000000", foregroundMuted: "#52525b" }, "light");
+
+    assert.equal(resolveReferenceLineColor("neutral", darkMono), "#a1a1aa");
+    assert.equal(resolveReferenceLineColor("neutral", lightMono), "#52525b");
+    for (const tone of ["accent", "success", "warning", "danger"] as const) {
+      assert.equal(resolveReferenceLineColor(tone, darkMono), resolveSeriesColor(tone, darkMono));
+      assert.equal(resolveReferenceLineColor(tone, darkGreen), resolveSeriesColor(tone, darkMono));
+      assert.ok(wcagContrast(resolveReferenceLineColor(tone, darkMono), "#18181b") >= 4.5);
+      assert.ok(wcagContrast(resolveReferenceLineColor(tone, lightMono), "#ffffff") >= 4.5);
+    }
   });
 });
 

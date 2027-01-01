@@ -15,7 +15,7 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 | Fence Language | Permanent Aliases | Style | What It Renders In Chat |
 | --- | --- | --- | --- |
 | `chalk-flow` | `openghost-flow`, `og-flow` | Editorial | Frameless inline flow diagrams with highlighted start and end nodes (horizontal on desktop, vertical on mobile). |
-| `chalk-chart` | `openghost-chart`, `og-chart` | Editorial | Multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, gridlines, and end-of-line value labels; `bar` charts; `histogram` distributions; `heatmap` matrices (sequential & diverging); and `metric` KPI cards with magnitude-aware formatting, word-unit spacing, and `deltaTone`. |
+| `chalk-chart` | `openghost-chart`, `og-chart` | Editorial | Multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, gridlines, end-of-line value labels, optional `referenceLines`, and scatter point annotations (unlocking volcano / effect-size vs significance plots); `bar` charts; `histogram` distributions; `heatmap` matrices (sequential & diverging); and `metric` KPI cards with magnitude-aware formatting, word-unit spacing, and `deltaTone`. |
 | `chalk-table` | `openghost-table`, `og-table` | Card | Searchable, sortable tables with nested scrolling, unrounded overflow-safe numeric summaries, and row detail inspector. |
 | `chalk-trace` | `openghost-trace`, `og-trace` | Card | Step-by-step code execution walkthrough highlighting active line, changed variables, call stack, and output (side-by-side on desktop, stacked on mobile). |
 | `chalk-explain` | `openghost-explain`, `og-explain` | Editorial | Lightweight study cards with summary, intuition callout, Unicode-formatted formula + legend, highlighted flow diagram, takeaways, and pitfalls. |
@@ -112,6 +112,56 @@ plus a compact chalk-flow showing the training pipeline. Do not edit any files.
     { "label": "Strong L2", "values": { "lambda": 4 } }
   ],
   "caption": "Increasing λ shrinks the estimate smoothly toward zero without setting it exactly to zero."
+}
+```
+
+#### Volcano / effect-size vs significance (`chalk-chart`)
+
+Differential expression is the classic example, and the same scatter + `referenceLines` pattern generalizes to any effect-size vs statistical significance screen (A/B tests, feature screens, anomaly detection, meta-analysis):
+
+```chalk-chart
+{
+  "title": "Effect Size vs Statistical Significance (Volcano Plot)",
+  "subtitle": "Classic differential expression pattern — generalizes to any effect-size vs p-value screen",
+  "type": "scatter",
+  "xLabel": "log2 Fold Change",
+  "yLabel": "-log10(p-value)",
+  "caption": "Dashed lines mark |log2FC| = 1 and p = 0.05 (-log10 p = 1.301). Only top hits are labeled.",
+  "referenceLines": [
+    { "axis": "x", "value": -1, "label": "log2FC = -1", "tone": "warning", "style": "dashed" },
+    { "axis": "x", "value": 1, "label": "log2FC = +1", "tone": "warning", "style": "dashed" },
+    { "axis": "y", "value": 1.301, "label": "p = 0.05", "tone": "danger", "style": "dashed" }
+  ],
+  "series": [
+    {
+      "name": "Up-regulated",
+      "color": "danger",
+      "data": [
+        { "x": 2.8, "y": 4.9, "label": "CXCL10" },
+        { "x": 2.2, "y": 3.7, "label": "IFIT1" },
+        { "x": 1.3, "y": 1.9 }
+      ]
+    },
+    {
+      "name": "Down-regulated",
+      "color": "accent",
+      "data": [
+        { "x": -2.6, "y": 4.4, "label": "COL1A1" },
+        { "x": -1.9, "y": 3.1, "label": "MYC" },
+        { "x": -1.2, "y": 1.6 }
+      ]
+    },
+    {
+      "name": "Not significant",
+      "color": "muted",
+      "data": [
+        { "x": -0.7, "y": 0.7 },
+        { "x": 0.0, "y": 0.2 },
+        { "x": 0.8, "y": 0.9 },
+        { "x": 1.4, "y": 0.8 }
+      ]
+    }
+  ]
 }
 ```
 

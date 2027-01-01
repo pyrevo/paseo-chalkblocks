@@ -1,8 +1,13 @@
 import {
   ChartSpecSchema,
+  MAX_REFERENCE_LINES,
+  MAX_SCATTER_ANNOTATIONS,
   type ChartDatum,
   type ChartSpec,
   type DeltaTone,
+  type ReferenceLineAxis,
+  type ReferenceLineStyle,
+  type ReferenceLineTone,
   type SeriesColor,
 } from "../../shared/chart.ts";
 import { parseJsonBlock, type ParseResult } from "./parse.ts";
@@ -306,6 +311,75 @@ export interface ComputedSeries {
   endLabelY: number;
 }
 
+export interface DashSegment {
+  offset: number;
+  length: number;
+}
+
+const MAX_DASH_SEGMENTS = 200;
+
+export function computeDashOffsets(
+  spanPx: number,
+  dashLength = 5,
+  gapLength = 4,
+): DashSegment[] {
+  if (
+    !Number.isFinite(spanPx) ||
+    spanPx <= 0 ||
+    !Number.isFinite(dashLength) ||
+    dashLength <= 0 ||
+    !Number.isFinite(gapLength) ||
+    gapLength < 0
+  ) {
+    return [];
+  }
+  const baseStride = dashLength + gapLength;
+  const stride =
+    spanPx / baseStride > MAX_DASH_SEGMENTS ? spanPx / MAX_DASH_SEGMENTS : baseStride;
+  const scale = stride / baseStride;
+  const effectiveDash = Math.min(dashLength * scale, stride);
+  const segments: DashSegment[] = [];
+  for (let offset = 0; offset < spanPx && segments.length < MAX_DASH_SEGMENTS; offset += stride) {
+    const length = Math.min(effectiveDash, spanPx - offset);
+    if (length > 0) {
+      segments.push({ offset, length });
+    }
+  }
+  return segments;
+}
+
+export interface ComputedReferenceLineLabel {
+  text: string;
+  left: number;
+  top: number;
+  maxWidth: number;
+  align: "left" | "right";
+}
+
+export interface ComputedReferenceLine {
+  index: number;
+  axis: ReferenceLineAxis;
+  value: number;
+  tone: ReferenceLineTone;
+  style: ReferenceLineStyle;
+  positionPx: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label?: ComputedReferenceLineLabel;
+}
+
+export interface ComputedScatterAnnotation {
+  seriesIndex: number;
+  pointIndex: number;
+  text: string;
+  left: number;
+  top: number;
+  maxWidth: number;
+  align: "left" | "right";
+}
+
 export interface MultiSeriesPlot {
   xTicks: number[];
   yTicks: number[];
@@ -315,6 +389,8 @@ export interface MultiSeriesPlot {
   yMax: number;
   padding: PlotPadding;
   series: ComputedSeries[];
+  referenceLines: ComputedReferenceLine[];
+  annotations: ComputedScatterAnnotation[];
 }
 
 const DEFAULT_SERIES_COLORS: readonly SeriesColor[] = [
@@ -324,6 +400,251 @@ const DEFAULT_SERIES_COLORS: readonly SeriesColor[] = [
   "danger",
   "muted",
 ];
+
+interface LabelObstacle {
+  xStart: number;
+  xEnd: number;
+  yStart: number;
+  yEnd: number;
+}
+
+const LABEL_HEIGHT = 15;
+const LABEL_ROW_STEP = 16;
+
+function clampRect(val: number, min: number, max: number): number {
+  return Math.min(Math.max(min, max), Math.max(min, val));
+}
+
+function estimateTextWidth(text: string, maxWidth: number): number {
+  return Math.min(maxWidth, Math.max(12, Math.ceil(text.length * 6.5) + 4));
+}
+
+function buildLabelObstacle(
+  left: number,
+  top: number,
+  maxWidth: number,
+  align: "left" | "right",
+  text: string,
+): LabelObstacle {
+  const estW = estimateTextWidth(text, maxWidth);
+  const xStart = align === "right" ? left + maxWidth - estW : left;
+  return {
+    xStart,
+    xEnd: xStart + estW,
+    yStart: top,
+    yEnd: top + LABEL_HEIGHT,
+  };
+}
+
+function findBestLabelTop(
+  initialTop: number,
+  left: number,
+  maxWidth: number,
+  align: "left" | "right",
+  text: string,
+  plotTop: number,
+  plotBottom: number,
+  obstacles: readonly LabelObstacle[],
+  preferDown: boolean,
+): number {
+  const maxTop = Math.max(plotTop, plotBottom - LABEL_HEIGHT);
+  const base = clampRect(initialTop, plotTop, maxTop);
+  const maxSteps = Math.max(1, Math.ceil((maxTop - plotTop) / LABEL_ROW_STEP) + 1);
+  const candidates: number[] = [base];
+  for (let step = 1; step <= maxSteps; step += 1) {
+    const first = base + (preferDown ? 1 : -1) * step * LABEL_ROW_STEP;
+    const second = base + (preferDown ? -1 : 1) * step * LABEL_ROW_STEP;
+    if (first >= plotTop && first <= maxTop) candidates.push(first);
+    if (second >= plotTop && second <= maxTop) candidates.push(second);
+  }
+  candidates.push(plotTop, maxTop);
+
+  let bestTop = base;
+  let bestOverlapArea = Infinity;
+  for (const candidateTop of candidates) {
+    const box = buildLabelObstacle(left, candidateTop, maxWidth, align, text);
+    let overlapArea = 0;
+    for (const obs of obstacles) {
+      const ox = Math.max(0, Math.min(box.xEnd, obs.xEnd) - Math.max(box.xStart, obs.xStart));
+      const oy = Math.max(0, Math.min(box.yEnd, obs.yEnd) - Math.max(box.yStart, obs.yStart));
+      overlapArea += ox * oy;
+    }
+    if (overlapArea === 0) return candidateTop;
+    if (overlapArea < bestOverlapArea) {
+      bestOverlapArea = overlapArea;
+      bestTop = candidateTop;
+    }
+  }
+  return bestTop;
+}
+
+function computeReferenceLines(
+  spec: ChartSpec,
+  xMin: number,
+  xMax: number,
+  yMin: number,
+  yMax: number,
+  plotLeft: number,
+  plotTop: number,
+  innerWidth: number,
+  innerHeight: number,
+): { lines: ComputedReferenceLine[]; obstacles: LabelObstacle[] } {
+  const rawLines = spec.referenceLines;
+  if (!rawLines || rawLines.length === 0) return { lines: [], obstacles: [] };
+  if (spec.type !== "line" && spec.type !== "scatter") return { lines: [], obstacles: [] };
+
+  const plotRight = plotLeft + innerWidth;
+  const plotBottom = plotTop + innerHeight;
+  const maxWidth = Math.min(110, Math.min(innerWidth, Math.max(40, Math.floor(innerWidth * 0.45))));
+  const obstacles: LabelObstacle[] = [];
+  const results: ComputedReferenceLine[] = [];
+
+  for (const [index, line] of rawLines.slice(0, MAX_REFERENCE_LINES).entries()) {
+    if (!Number.isFinite(line.value)) continue;
+    const tone: ReferenceLineTone = line.tone ?? "neutral";
+    const style: ReferenceLineStyle = line.style ?? "dashed";
+
+    if (line.axis === "x") {
+      if (line.value < xMin || line.value > xMax) continue;
+      const px = plotLeft + normalizeAxis(line.value, xMin, xMax) * innerWidth;
+      const trimmed = line.label?.trim();
+      let label: ComputedReferenceLineLabel | undefined;
+      if (trimmed) {
+        const placeRight = px + 4 + maxWidth <= plotRight;
+        const align: "left" | "right" = placeRight ? "left" : "right";
+        const rawLeft = placeRight ? px + 4 : px - 4 - maxWidth;
+        const left = clampRect(rawLeft, plotLeft, plotRight - maxWidth);
+        const top = findBestLabelTop(
+          plotTop + 2,
+          left,
+          maxWidth,
+          align,
+          trimmed,
+          plotTop,
+          plotBottom,
+          obstacles,
+          true,
+        );
+        label = { text: trimmed, left, top, maxWidth, align };
+        obstacles.push(buildLabelObstacle(left, top, maxWidth, align, trimmed));
+      }
+      results.push({
+        index,
+        axis: "x",
+        value: line.value,
+        tone,
+        style,
+        positionPx: px,
+        x1: px,
+        y1: plotTop,
+        x2: px,
+        y2: plotBottom,
+        ...(label ? { label } : {}),
+      });
+    } else {
+      if (line.value < yMin || line.value > yMax) continue;
+      const py = plotTop + (1 - normalizeAxis(line.value, yMin, yMax)) * innerHeight;
+      const trimmed = line.label?.trim();
+      let label: ComputedReferenceLineLabel | undefined;
+      if (trimmed) {
+        const left = clampRect(plotRight - maxWidth - 2, plotLeft, plotRight - maxWidth);
+        const rawTop = py - LABEL_HEIGHT - 2;
+        const preferDown = rawTop < plotTop;
+        const initialTop = preferDown ? py + 3 : rawTop;
+        const top = findBestLabelTop(
+          initialTop,
+          left,
+          maxWidth,
+          "right",
+          trimmed,
+          plotTop,
+          plotBottom,
+          obstacles,
+          preferDown,
+        );
+        label = { text: trimmed, left, top, maxWidth, align: "right" };
+        obstacles.push(buildLabelObstacle(left, top, maxWidth, "right", trimmed));
+      }
+      results.push({
+        index,
+        axis: "y",
+        value: line.value,
+        tone,
+        style,
+        positionPx: py,
+        x1: plotLeft,
+        y1: py,
+        x2: plotRight,
+        y2: py,
+        ...(label ? { label } : {}),
+      });
+    }
+  }
+
+  return { lines: results, obstacles };
+}
+
+function computeScatterAnnotations(
+  spec: ChartSpec,
+  series: ComputedSeries[],
+  plotLeft: number,
+  plotTop: number,
+  innerWidth: number,
+  innerHeight: number,
+  initialObstacles: readonly LabelObstacle[],
+): ComputedScatterAnnotation[] {
+  if (spec.type !== "scatter" || !spec.series || spec.series.length === 0) return [];
+
+  const plotRight = plotLeft + innerWidth;
+  const plotBottom = plotTop + innerHeight;
+  const midX = plotLeft + innerWidth / 2;
+  const midY = plotTop + innerHeight / 2;
+  const maxWidth = Math.min(84, Math.min(innerWidth, Math.max(36, Math.floor(innerWidth * 0.3))));
+  const obstacles: LabelObstacle[] = [...initialObstacles];
+  const annotations: ComputedScatterAnnotation[] = [];
+
+  for (const [sIdx, rawSeries] of spec.series.entries()) {
+    const computedSeries = series[sIdx];
+    if (!computedSeries) continue;
+    for (const [pIdx, rawPt] of rawSeries.data.entries()) {
+      if (annotations.length >= MAX_SCATTER_ANNOTATIONS) return annotations;
+      const text = rawPt.label?.trim();
+      if (!text) continue;
+      const pt = computedSeries.points[pIdx];
+      if (!pt) continue;
+
+      const onRight = pt.px > midX;
+      const onTop = pt.py < midY;
+      const align: "left" | "right" = onRight ? "right" : "left";
+      const rawLeft = onRight ? pt.px - 6 - maxWidth : pt.px + 6;
+      const left = clampRect(rawLeft, plotLeft, plotRight - maxWidth);
+      const initialTop = onTop ? pt.py + 4 : pt.py - LABEL_HEIGHT - 2;
+      const top = findBestLabelTop(
+        initialTop,
+        left,
+        maxWidth,
+        align,
+        text,
+        plotTop,
+        plotBottom,
+        obstacles,
+        onTop,
+      );
+      obstacles.push(buildLabelObstacle(left, top, maxWidth, align, text));
+      annotations.push({
+        seriesIndex: sIdx,
+        pointIndex: pIdx,
+        text,
+        left,
+        top,
+        maxWidth,
+        align,
+      });
+    }
+  }
+
+  return annotations;
+}
 
 function thinXTicks(
   ticks: number[],
@@ -402,20 +723,10 @@ export function computeMultiSeriesPlot(
       yMax: 1,
       padding: defaultPadding,
       series: [],
+      referenceLines: [],
+      annotations: [],
     };
   }
-
-  const maxEndLabelLen = normalizedSeries.reduce((acc, s) => {
-    const last = s.data[s.data.length - 1];
-    if (!last) return acc;
-    const len = formatNumber(last.value, spec.unit).length;
-    return Math.max(acc, len);
-  }, 0);
-
-  const padding: PlotPadding = paddingOverride ?? {
-    ...DEFAULT_PLOT_PADDING,
-    right: Math.min(92, Math.max(52, maxEndLabelLen * 7 + 16)),
-  };
 
   const rawXMin = Math.min(...allX);
   const rawXMax = Math.max(...allX);
@@ -432,6 +743,31 @@ export function computeMultiSeriesPlot(
   const rawXTicks = useRawXTicks ? uniqueSortedX : computeNiceTicks(rawXMin, rawXMax, 5);
   const xMin = useRawXTicks ? rawXMin : (rawXTicks[0] ?? rawXMin);
   const xMax = useRawXTicks ? rawXMax : (rawXTicks[rawXTicks.length - 1] ?? rawXMax);
+
+  const hasActiveRefLines = (spec.referenceLines ?? [])
+    .slice(0, MAX_REFERENCE_LINES)
+    .some((line) => {
+      if (!Number.isFinite(line.value)) return false;
+      return line.axis === "x"
+        ? line.value >= xMin && line.value <= xMax
+        : line.value >= yMin && line.value <= yMax;
+    });
+  const hasScatterOverlay =
+    spec.type === "scatter" &&
+    (hasActiveRefLines ||
+      Boolean(spec.series?.some((s) => s.data.some((pt) => Boolean(pt.label?.trim())))));
+
+  const maxEndLabelLen = normalizedSeries.reduce((acc, s) => {
+    const last = s.data[s.data.length - 1];
+    if (!last) return acc;
+    const len = formatNumber(last.value, spec.unit).length;
+    return Math.max(acc, len);
+  }, 0);
+
+  const padding: PlotPadding = paddingOverride ?? {
+    ...DEFAULT_PLOT_PADDING,
+    right: hasScatterOverlay ? 16 : Math.min(92, Math.max(52, maxEndLabelLen * 7 + 16)),
+  };
 
   const innerWidth = Math.max(1, width - padding.left - padding.right);
   const innerHeight = Math.max(1, height - padding.top - padding.bottom);
@@ -507,6 +843,27 @@ export function computeMultiSeriesPlot(
     if (target) target.endLabelY = item.y;
   }
 
+  const { lines: referenceLines, obstacles: refObstacles } = computeReferenceLines(
+    spec,
+    xMin,
+    xMax,
+    yMin,
+    yMax,
+    padding.left,
+    padding.top,
+    innerWidth,
+    innerHeight,
+  );
+  const annotations = computeScatterAnnotations(
+    spec,
+    series,
+    padding.left,
+    padding.top,
+    innerWidth,
+    innerHeight,
+    refObstacles,
+  );
+
   return {
     xTicks,
     yTicks,
@@ -516,6 +873,8 @@ export function computeMultiSeriesPlot(
     yMax,
     padding,
     series,
+    referenceLines,
+    annotations,
   };
 }
 

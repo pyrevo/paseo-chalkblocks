@@ -1,11 +1,30 @@
 import { z } from "zod";
 
 export const CHART_LANGUAGES = ["chalk-chart", "openghost-chart", "og-chart"] as const;
+export const MAX_REFERENCE_LINES = 6;
+export const MAX_SCATTER_ANNOTATIONS = 12;
 
 const FiniteNumberSchema = z.number().finite();
 
 export const DeltaToneSchema = z.enum(["positive", "negative", "neutral"]);
 export const SeriesColorSchema = z.enum(["accent", "warning", "success", "danger", "muted"]);
+export const ReferenceLineAxisSchema = z.enum(["x", "y"]);
+export const ReferenceLineToneSchema = z.enum([
+  "accent",
+  "success",
+  "warning",
+  "danger",
+  "neutral",
+]);
+export const ReferenceLineStyleSchema = z.enum(["solid", "dashed"]);
+
+export const ReferenceLineSchema = z.object({
+  axis: ReferenceLineAxisSchema,
+  value: FiniteNumberSchema,
+  label: z.string().trim().min(1).max(60).optional(),
+  tone: ReferenceLineToneSchema.optional(),
+  style: ReferenceLineStyleSchema.optional(),
+});
 
 export const ChartDatumSchema = z
   .object({
@@ -97,11 +116,22 @@ export const ChartSpecSchema = z
     data: z.array(ChartDatumSchema).min(1).max(100).optional(),
     series: z.array(ChartSeriesSchema).min(1).max(6).optional(),
     matrix: HeatmapMatrixSchema.optional(),
+    referenceLines: z.array(ReferenceLineSchema).max(MAX_REFERENCE_LINES).optional(),
   })
   .superRefine((spec, ctx) => {
     const hasData = Array.isArray(spec.data) && spec.data.length > 0;
     const hasSeries = Array.isArray(spec.series) && spec.series.length > 0;
     const hasMatrix = spec.matrix !== undefined;
+    const hasRefLines = spec.referenceLines !== undefined;
+
+    if (hasRefLines && spec.type !== "line" && spec.type !== "scatter") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["referenceLines"],
+        message: `Chart type "${spec.type}" does not support "referenceLines"; supported on "line" and "scatter".`,
+      });
+      return;
+    }
 
     if (spec.type === "heatmap") {
       if (!hasMatrix) {
@@ -179,6 +209,10 @@ export const ChartSpecSchema = z
 
 export type DeltaTone = z.infer<typeof DeltaToneSchema>;
 export type SeriesColor = z.infer<typeof SeriesColorSchema>;
+export type ReferenceLineAxis = z.infer<typeof ReferenceLineAxisSchema>;
+export type ReferenceLineTone = z.infer<typeof ReferenceLineToneSchema>;
+export type ReferenceLineStyle = z.infer<typeof ReferenceLineStyleSchema>;
+export type ReferenceLine = z.infer<typeof ReferenceLineSchema>;
 export type ChartDatum = z.infer<typeof ChartDatumSchema>;
 export type SeriesPoint = z.infer<typeof SeriesPointSchema>;
 export type ChartSeries = z.infer<typeof ChartSeriesSchema>;
