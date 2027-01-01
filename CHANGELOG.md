@@ -9,6 +9,7 @@ All notable changes to **Paseo Chalkblocks** (formerly *Paseo OpenGhost*) are do
   - UI chrome (sliders, active presets, flow highlights, `INTUITION` borders, table sort headers, trace active lines, threshold verdict badges) once again follows the host theme's native accent verbatim — eliminating global electric-blue bleed on monochrome macOS dark themes.
   - Categorical data series and bars (`line`, `scatter`, `bar`, `histogram`, `interactive` curves/bars/outputs) use an appearance-aware, colorblind-safe Okabe-Ito-inspired palette independent of the host accent (WCAG AA ≥ 4.5:1 text contrast on `surface0` and ≥ 3.0:1 non-text contrast on elevated surfaces).
   - Heatmaps replace the asymmetric `0.42` vs `0.85` opacity overlay with symmetric 5-stop diverging ramps (Coolwarm dark / RdBu light) and monotonic sequential ramps (Viridis dark / YlGnBu light), paired with a pure React Native visual colorbar legend and WCAG AA ≥ 4.5:1 cell text contrast.
+- **High-contrast flow connectors** (`FlowBlock.tsx`, `ExplainBlock.tsx`): replaced faint 1px `border` + tiny glyph connectors with 2px `foregroundMuted` shafts and border-triangle arrowheads (horizontal and vertical).
 
 ## `v0.3.0` — 2027-01-01
 

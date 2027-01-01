@@ -434,6 +434,7 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - Fixed light diverging `scaleLabel` in `HeatmapView` to display `RdBu` on light themes and `Coolwarm` on dark themes.
 - Hardened colorbar labels (`gap: 8`, `flexShrink: 1`, `numberOfLines={1}`, `formatNumber(0, spec.unit)` midpoint) and decorative accessibility attributes (`accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`).
 - Scoped categorical contrast claims to `surface0` text (`>= 4.5:1`) and elevated-surface non-text marks (`>= 3.0:1`), expanded `tests/unit/plugin-theme-colors.test.ts` to 1001-step sweeps + elevated surfaces + `-Infinity`/fractional `steps`, and renamed leftover `visualAccent` in `TraceBlock.tsx` to `chromeAccent`.
+- Replaced faint 1px `border` + glyph connectors in `FlowBlock.tsx` and `ExplainBlock.tsx` with 2px `foregroundMuted` shafts and border-triangle arrowheads (pure React Native `View`, zero font-baseline drift).
 
 ---
 
