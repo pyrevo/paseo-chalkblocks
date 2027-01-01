@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import type { ChartSpec, DeltaTone } from "../../shared/chart.ts";
 import {
   computeBarLayout,
+  computeDashOffsets,
   computeHeatmapLayout,
   computeMultiSeriesPlot,
   formatNumber,
@@ -14,6 +15,7 @@ import {
 import {
   isLightTheme,
   resolveHeatmapCellStyle,
+  resolveReferenceLineColor,
   resolveSeriesColor,
   sampleHeatmapLegend,
 } from "../lib/theme-colors.ts";
@@ -629,6 +631,49 @@ function MultiSeriesCoordinateView({
           );
         })}
 
+        {plot.referenceLines.map((line) => {
+          const lineColor = resolveReferenceLineColor(line.tone, theme);
+          const isVertical = line.axis === "x";
+          const span = isVertical ? Math.abs(line.y2 - line.y1) : Math.abs(line.x2 - line.x1);
+          const dashes = line.style === "dashed" ? computeDashOffsets(span, 5, 4) : null;
+          return (
+            <View
+              key={`ref-${line.index}-${line.axis}-${line.value}`}
+              pointerEvents="none"
+              style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
+            >
+              {line.style === "solid" ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    left: isVertical ? line.x1 - 0.75 : line.x1,
+                    top: isVertical ? line.y1 : line.y1 - 0.75,
+                    width: isVertical ? 1.5 : span,
+                    height: isVertical ? span : 1.5,
+                    backgroundColor: lineColor,
+                    opacity: 0.85,
+                  }}
+                />
+              ) : (
+                dashes?.map((seg, dIdx) => (
+                  <View
+                    key={`dash-${dIdx}`}
+                    style={{
+                      position: "absolute",
+                      left: isVertical ? line.x1 - 0.75 : line.x1 + seg.offset,
+                      top: isVertical ? line.y1 + seg.offset : line.y1 - 0.75,
+                      width: isVertical ? 1.5 : seg.length,
+                      height: isVertical ? seg.length : 1.5,
+                      backgroundColor: lineColor,
+                      opacity: 0.85,
+                    }}
+                  />
+                ))
+              )}
+            </View>
+          );
+        })}
+
         {plot.series.map((s, sIdx) => {
           const color = resolveSeriesColor(s.color, theme);
           return (
@@ -683,7 +728,12 @@ function MultiSeriesCoordinateView({
                 );
               })}
 
-              {s.endPoint && s.endLabel ? (
+              {s.endPoint &&
+              s.endLabel &&
+              !(
+                spec.type === "scatter" &&
+                (plot.annotations.length > 0 || plot.referenceLines.length > 0)
+              ) ? (
                 <Text
                   pointerEvents="none"
                   style={{
@@ -703,6 +753,50 @@ function MultiSeriesCoordinateView({
             </View>
           );
         })}
+
+        {plot.referenceLines.map((line) => {
+          if (!line.label) return null;
+          const lineColor = resolveReferenceLineColor(line.tone, theme);
+          return (
+            <Text
+              key={`ref-lbl-${line.index}-${line.axis}-${line.value}`}
+              pointerEvents="none"
+              numberOfLines={1}
+              style={{
+                position: "absolute",
+                left: line.label.left,
+                top: line.label.top,
+                width: line.label.maxWidth,
+                textAlign: line.label.align,
+                color: lineColor,
+                fontSize: fontXs,
+                fontWeight: "600",
+              }}
+            >
+              {line.label.text}
+            </Text>
+          );
+        })}
+
+        {plot.annotations.map((ann) => (
+          <Text
+            key={`ann-${ann.seriesIndex}-${ann.pointIndex}`}
+            pointerEvents="none"
+            numberOfLines={1}
+            style={{
+              position: "absolute",
+              left: ann.left,
+              top: ann.top,
+              width: ann.maxWidth,
+              textAlign: ann.align,
+              color: theme.colors.foreground,
+              fontSize: fontXs,
+              fontWeight: "600",
+            }}
+          >
+            {ann.text}
+          </Text>
+        ))}
 
         {plot.xTicks.map((tick, tIdx) => {
           const norm = normalizeAxis(tick, plot.xMin, plot.xMax);

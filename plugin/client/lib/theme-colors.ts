@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { SeriesColor } from "../../shared/chart.ts";
+import type { ReferenceLineTone, SeriesColor } from "../../shared/chart.ts";
 import type { ThresholdTone } from "../../shared/interactive.ts";
 
 export interface VisualAccentPair {
@@ -309,6 +309,17 @@ export function resolveSeriesColor(color: SeriesColor, theme: PluginTheme): stri
   }
   const palette = isLightTheme(theme) ? LIGHT_DATA_PALETTE : DARK_DATA_PALETTE;
   return palette[color];
+}
+
+// Layer 2: Host-accent-independent reference line color (neutral uses foregroundMuted).
+export function resolveReferenceLineColor(
+  tone: ReferenceLineTone,
+  theme: PluginTheme,
+): string {
+  if (tone === "neutral") {
+    return theme.colors.foregroundMuted;
+  }
+  return resolveSeriesColor(tone, theme);
 }
 
 // Layer 1: Semantic status tokens for UI badges / verdicts.

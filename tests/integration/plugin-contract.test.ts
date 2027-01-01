@@ -5,6 +5,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
+  computeMultiSeriesPlot,
+  parseChartBlock,
+} from "../../plugin/client/lib/chart-math.ts";
+import {
   computeInteractivePlot,
   computeInteractiveState,
   getDefaultParamValues,
@@ -66,6 +70,8 @@ describe("paseo-chalkblocks plugin manifest and overview compliance", () => {
     assert.match(overview, /live parametric curves/i);
     assert.match(overview, /marker readout/i);
     assert.match(overview, /threshold verdict badges/i);
+    assert.match(overview, /reference lines/i);
+    assert.match(overview, /scatter point annotations/i);
     for (const tag of [
       "chalk-flow",
       "chalk-chart",
@@ -802,5 +808,27 @@ describe("README.md showcase and accuracy contract", () => {
     for (const cmd of ["npm test", "npm run typecheck:plugin", "npm run validate"]) {
       assert.ok(contributing.includes(cmd), `Expected CONTRIBUTING.md to document "${cmd}"`);
     }
+  });
+
+  it("validates the canonical volcano fixture and README.md volcano chalk-chart example", () => {
+    const fixtureRaw = readFileSync(resolve(ROOT_DIR, "tests/fixtures/volcano-chart.json"), "utf8");
+    const fixtureParsed = parseChartBlock(fixtureRaw);
+    assert.equal(fixtureParsed.ok, true, fixtureParsed.ok ? undefined : fixtureParsed.error);
+    if (!fixtureParsed.ok) return;
+    const fixturePlot = computeMultiSeriesPlot(fixtureParsed.value, 480, 230);
+    assert.equal(fixturePlot.referenceLines.length, 3);
+    assert.equal(fixturePlot.annotations.length, 6);
+
+    const readme = readReadme();
+    const chartBlocks = [...readme.matchAll(/^ {0,3}```chalk-chart\r?\n([\s\S]*?)^ {0,3}```[ \t]*$/gm)];
+    assert.ok(chartBlocks.length >= 1, "Expected at least one ```chalk-chart block in README.md");
+    const volcanoBlock = chartBlocks.find((m) => (m[1] ?? "").includes("referenceLines"));
+    assert.ok(volcanoBlock, "Expected README.md volcano chalk-chart block with referenceLines");
+    const parsed = parseChartBlock(volcanoBlock[1] ?? "");
+    assert.equal(parsed.ok, true, parsed.ok ? undefined : parsed.error);
+    if (!parsed.ok) return;
+    const plot = computeMultiSeriesPlot(parsed.value, 480, 230);
+    assert.equal(plot.referenceLines.length, 3);
+    assert.ok(plot.annotations.length >= 4);
   });
 });

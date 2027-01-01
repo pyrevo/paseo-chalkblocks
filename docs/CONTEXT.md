@@ -455,6 +455,34 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #35 — Reference Lines, Scatter Annotations & Volcano Pattern (`v0.4.0` Cycle 1)
+
+- **Date**: 2027-01-01
+- **Issue**: [#35](https://github.com/pyrevo/paseo-chalkblocks/issues/35)
+- **Branch**: `feat/issue-35-reference-lines-volcano`
+
+### Decisions & Rationale
+
+1. **Optional `referenceLines` on `line` and `scatter` charts (`MAX_REFERENCE_LINES = 6`)**  
+   *Why*: Unlocks volcano, ROC, and QC threshold lines without adding new renderers or breaking existing chart payloads. Rejecting `referenceLines` on `bar`/`histogram`/`metric`/`heatmap` keeps scope tight and explicit for Cycle 1.
+2. **Omit out-of-domain reference lines instead of expanding axes silently**  
+   *Why*: Prevents stray threshold specs from distorting the visual scale of the underlying data. Out-of-domain lines stay visible in the `Visual / Source` toggle and never mutate `xMin`/`xMax`/`yMin`/`yMax`.
+3. **Pure React Native dashed lines (`computeDashOffsets`) & clamped label positioning**  
+   *Why*: React Native `borderStyle: "dashed"` behaves inconsistently on Android. Rendering bounded dash segments (`MAX_DASH_SEGMENTS = 200`) with `pointerEvents="none"` works identically across desktop, web, iOS, and Android while keeping scatter dots tappable. Labels flip sides near plot edges, stagger on overlap, and clamp strictly inside the inner plot rectangle.
+4. **Minimal scatter point annotations (`MAX_SCATTER_ANNOTATIONS = 12`) scoped to multi-series `scatter`**  
+   *Why*: Uses existing optional `series[].data[].label` with quadrant-based offset and vertical collision nudging, keeping existing single-series `spec.data` scatter charts untouched and preventing label clutter by capping excess labels while preserving all data points. Right-margin `endLabel` is hidden only on annotated/thresholded scatter plots so volcano plots stay uncluttered and gain full horizontal plot width.
+5. **Volcano as a canonical mixed-domain scatter example (no version bump)**  
+   *Why*: Ships canonical fixture (`tests/fixtures/volcano-chart.json`), explicit prompt guidance, README example, and OVERVIEW update in the same PR. Version stays `0.3.2` until `v0.4.0` release prep; showcase slide follows once visually verified in Paseo.
+
+### Adversarial Review Outcomes (Issue #35)
+
+- Replaced fixed `maxWidth` distance checks and ping-pong collision loops with true interval overlap (`buildLabelObstacle` + `findBestLabelTop`) using estimated text width anchored by `align` and shared obstacles between reference line labels and scatter annotations (`LABEL_HEIGHT = 15`, `LABEL_ROW_STEP = 16`). Eliminates the phantom −100 px `CDK4` displacement at `360×230` (and −72 px at `260/220×190`) and duplicate `y`-ref / crowded-annotation stacking.
+- Computed `hasActiveRefLines` in-domain before setting `padding.right` so all-out-of-domain `referenceLines` never shrink `padding.right` to `16px` and clip `endLabel`.
+- Rejected explicit empty `referenceLines: []` on non-coordinate chart types (`spec.referenceLines !== undefined`, matching `matrix`).
+- Rendered reference line `<Text>` labels in an overlay pass above `plot.series` (strokes stay behind series, both `pointerEvents="none"`), and scaled `effectiveDash` proportionally with stride on extreme spans.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

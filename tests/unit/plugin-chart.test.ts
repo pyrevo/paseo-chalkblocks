@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
   computeBarLayout,
+  computeDashOffsets,
   computeHeatmapLayout,
   computeMultiSeriesPlot,
   computeNiceTicks,
@@ -738,5 +741,399 @@ describe("histogram and heatmap charts", () => {
     });
     assert.equal(directMixed.cells[0]?.[0]?.value, 0);
     assert.equal(Number.isFinite(directMixed.cells[0]?.[0]?.intensity ?? Number.NaN), true);
+  });
+});
+
+describe("reference lines, scatter annotations, and volcano preset", () => {
+  it("validates referenceLines on line/scatter and enforces caps, types, and finite values", () => {
+    const valid = parseChartBlock(
+      JSON.stringify({
+        title: "Thresholds",
+        type: "scatter",
+        series: [
+          {
+            name: "Hits",
+            data: [
+              { x: -2, y: 0.5 },
+              { x: 2, y: 4 },
+            ],
+          },
+        ],
+        referenceLines: [
+          { axis: "x", value: 1, label: "FC = 1", tone: "warning", style: "dashed" },
+          { axis: "y", value: 1.301 },
+        ],
+      }),
+    );
+    assert.equal(valid.ok, true);
+
+    const lineChart = parseChartBlock(
+      JSON.stringify({
+        title: "QC Line",
+        type: "line",
+        data: [
+          { label: "t0", x: 0, value: 1 },
+          { label: "t1", x: 1, value: 3 },
+        ],
+        referenceLines: [{ axis: "y", value: 2, style: "solid", tone: "success" }],
+      }),
+    );
+    assert.equal(lineChart.ok, true);
+
+    for (const type of ["bar", "histogram", "metric"] as const) {
+      const rejected = parseChartBlock(
+        JSON.stringify({
+          title: `Bad ${type}`,
+          type,
+          data: [{ label: "A", value: 1 }],
+          referenceLines: [{ axis: "y", value: 1 }],
+        }),
+      );
+      assert.equal(rejected.ok, false, `Expected referenceLines rejected on "${type}"`);
+    }
+
+    const heatmapRejected = parseChartBlock(
+      JSON.stringify({
+        title: "Bad heatmap",
+        type: "heatmap",
+        matrix: { rows: ["R1"], cols: ["C1"], values: [[1]] },
+        referenceLines: [{ axis: "y", value: 1 }],
+      }),
+    );
+    assert.equal(heatmapRejected.ok, false);
+
+    // Adversarial: 100 reference lines rejected
+    const hundred = parseChartBlock(
+      JSON.stringify({
+        title: "Too many",
+        type: "line",
+        data: [
+          { label: "a", x: 0, value: 0 },
+          { label: "b", x: 1, value: 1 },
+        ],
+        referenceLines: Array.from({ length: 100 }, (_, i) => ({ axis: "x", value: i / 100 })),
+      }),
+    );
+    assert.equal(hundred.ok, false);
+
+    // Non-finite value rejected
+    assert.equal(
+      parseChartBlock(
+        '{"title":"Inf ref","type":"line","data":[{"label":"a","x":0,"value":0}],"referenceLines":[{"axis":"y","value":1e309}]}',
+      ).ok,
+      false,
+    );
+
+    // Overlong label (>60 chars) rejected
+    const longLabel = parseChartBlock(
+      JSON.stringify({
+        title: "Long label",
+        type: "line",
+        data: [{ label: "a", x: 0, value: 0 }],
+        referenceLines: [{ axis: "y", value: 0, label: "x".repeat(61) }],
+      }),
+    );
+    assert.equal(longLabel.ok, false);
+  });
+
+  it("omits out-of-domain lines without expanding axes and applies tone/style defaults", () => {
+    const parsed = parseChartBlock(
+      JSON.stringify({
+        title: "Domain guard",
+        type: "scatter",
+        series: [
+          {
+            name: "S1",
+            data: [
+              { x: 0, y: 0 },
+              { x: 10, y: 10 },
+            ],
+          },
+        ],
+        referenceLines: [
+          { axis: "x", value: 5, label: "Mid" },
+          { axis: "x", value: -50, label: "Too low" },
+          { axis: "x", value: 50, label: "Too high" },
+          { axis: "y", value: -10, label: "Below" },
+          { axis: "y", value: 999, label: "Above" },
+        ],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    const plot = computeMultiSeriesPlot(parsed.value, 360, 200);
+    assert.equal(plot.xMin, 0);
+    assert.equal(plot.xMax, 10);
+    assert.equal(plot.yMin, 0);
+    assert.equal(plot.yMax, 10);
+    assert.equal(plot.referenceLines.length, 1);
+    assert.equal(plot.referenceLines[0]?.tone, "neutral");
+    assert.equal(plot.referenceLines[0]?.style, "dashed");
+    assert.equal(plot.referenceLines[0]?.label?.text, "Mid");
+  });
+
+  it("clamps and flips labels at all four edges, with long Unicode/CJK text and duplicates", () => {
+    const unicodeLabel = "αβγ-阈值线-🚀-threshold-label-extreme-edge-case-test-value-60!";
+    assert.equal(unicodeLabel.length <= 60, true);
+
+    const parsed = parseChartBlock(
+      JSON.stringify({
+        title: "Edge clamping",
+        type: "scatter",
+        series: [
+          {
+            name: "S1",
+            data: [
+              { x: 0, y: 0 },
+              { x: 10, y: 10 },
+            ],
+          },
+        ],
+        referenceLines: [
+          { axis: "x", value: 0, label: unicodeLabel, tone: "warning" },
+          { axis: "x", value: 10, label: unicodeLabel, tone: "warning" },
+          { axis: "x", value: 10, label: "dup-right", tone: "accent" },
+          { axis: "y", value: 0, label: unicodeLabel, tone: "danger" },
+          { axis: "y", value: 10, label: unicodeLabel, tone: "danger" },
+          { axis: "y", value: 10, label: "dup-top", tone: "success" },
+        ],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    for (const width of [220, 360, 520]) {
+      const height = 200;
+      const plot = computeMultiSeriesPlot(parsed.value, width, height);
+      const leftBound = plot.padding.left;
+      const rightBound = width - plot.padding.right;
+      const topBound = plot.padding.top;
+      const bottomBound = height - plot.padding.bottom;
+
+      assert.equal(plot.referenceLines.length, 6);
+      for (const line of plot.referenceLines) {
+        const lbl = line.label;
+        assert.ok(lbl, "Expected label on edge reference line");
+        assert.ok(lbl.left >= leftBound - 1e-6, `left ${lbl.left} < ${leftBound} at w=${width}`);
+        assert.ok(
+          lbl.left + lbl.maxWidth <= rightBound + 1e-6,
+          `right ${lbl.left + lbl.maxWidth} > ${rightBound} at w=${width}`,
+        );
+        assert.ok(lbl.top >= topBound - 1e-6, `top ${lbl.top} < ${topBound} at w=${width}`);
+        assert.ok(
+          lbl.top + 14 <= bottomBound + 1e-6,
+          `bottom ${lbl.top + 14} > ${bottomBound} at w=${width}`,
+        );
+      }
+      // Vertical line at xMax must flip its label left-aligned away from right edge
+      const rightEdgeLine = plot.referenceLines[1];
+      assert.equal(rightEdgeLine?.label?.align, "right");
+      // Horizontal line at yMax must flip below top edge without crossing topBound
+      const topEdgeLine = plot.referenceLines[4];
+      assert.ok((topEdgeLine?.label?.top ?? -1) >= topBound);
+    }
+  });
+
+  it("defensively caps referenceLines and ignores non-finite values when bypassing Zod", () => {
+    const plot = computeMultiSeriesPlot(
+      {
+        title: "Bypass",
+        type: "scatter",
+        series: [
+          {
+            name: "S1",
+            data: [
+              { x: 0, value: 0 },
+              { x: 10, value: 10 },
+            ],
+          },
+        ],
+        referenceLines: [
+          { axis: "y", value: Number.NaN },
+          ...Array.from({ length: 12 }, (_, i) => ({ axis: "x" as const, value: i })),
+        ],
+      },
+      360,
+      200,
+    );
+    assert.ok(plot.referenceLines.length <= 6);
+    assert.ok(plot.referenceLines.every((l) => Number.isFinite(l.value) && Number.isFinite(l.positionPx)));
+  });
+
+  it("caps scatter point annotations at 12, keeps all points, and skips single-series spec.data scatter", () => {
+    const many = parseChartBlock(
+      JSON.stringify({
+        title: "Many labels",
+        type: "scatter",
+        series: [
+          {
+            name: "Hits",
+            data: Array.from({ length: 20 }, (_, i) => ({
+              x: i,
+              y: i % 5,
+              label: `G${i}`,
+            })),
+          },
+        ],
+      }),
+    );
+    assert.equal(many.ok, true);
+    if (!many.ok) return;
+
+    const plot = computeMultiSeriesPlot(many.value, 320, 200);
+    assert.equal(plot.series[0]?.points.length, 20);
+    assert.equal(plot.annotations.length, 12);
+    const leftBound = plot.padding.left;
+    const rightBound = 320 - plot.padding.right;
+    const topBound = plot.padding.top;
+    const bottomBound = 200 - plot.padding.bottom;
+    for (const ann of plot.annotations) {
+      assert.ok(ann.left >= leftBound - 1e-6);
+      assert.ok(ann.left + ann.maxWidth <= rightBound + 1e-6);
+      assert.ok(ann.top >= topBound - 1e-6);
+      assert.ok(ann.top + 14 <= bottomBound + 1e-6);
+    }
+
+    const legacySingle = parseChartBlock(
+      JSON.stringify({
+        title: "Legacy scatter",
+        type: "scatter",
+        data: [
+          { label: "p1", x: 1, value: 2 },
+          { label: "p2", x: 2, value: 4 },
+        ],
+      }),
+    );
+    assert.equal(legacySingle.ok, true);
+    if (!legacySingle.ok) return;
+    const legacyPlot = computeMultiSeriesPlot(legacySingle.value, 360, 200);
+    assert.deepEqual(legacyPlot.annotations, []);
+    assert.deepEqual(legacyPlot.referenceLines, []);
+  });
+
+  it("computes bounded dash offsets safely", () => {
+    assert.deepEqual(computeDashOffsets(0), []);
+    assert.deepEqual(computeDashOffsets(-10), []);
+    assert.deepEqual(computeDashOffsets(Number.NaN), []);
+    assert.deepEqual(computeDashOffsets(Number.POSITIVE_INFINITY), []);
+
+    const normal = computeDashOffsets(20, 5, 4);
+    assert.deepEqual(normal, [
+      { offset: 0, length: 5 },
+      { offset: 9, length: 5 },
+      { offset: 18, length: 2 },
+    ]);
+
+    const huge = computeDashOffsets(100000, 5, 4);
+    assert.ok(huge.length <= 200);
+    assert.ok((huge[0]?.length ?? 0) > 5, "Expected dash length to scale proportionally with stride");
+  });
+
+  it("prevents ping-pong overlaps on duplicate y ref lines and crowded scatter annotations", () => {
+    const dupY = parseChartBlock(
+      JSON.stringify({
+        title: "Dup Y refs",
+        type: "scatter",
+        series: [{ name: "S1", data: [{ x: 0, y: 0 }, { x: 10, y: 10 }] }],
+        referenceLines: [
+          { axis: "y", value: 0.5, label: "L1" },
+          { axis: "y", value: 0.5, label: "L2" },
+          { axis: "y", value: 0.5, label: "L3" },
+        ],
+      }),
+    );
+    assert.equal(dupY.ok, true);
+    if (!dupY.ok) return;
+    const dupPlot = computeMultiSeriesPlot(dupY.value, 360, 200);
+    const tops = dupPlot.referenceLines.map((l) => l.label?.top);
+    assert.equal(new Set(tops).size, 3, `Expected 3 distinct y-ref label rows, got ${JSON.stringify(tops)}`);
+
+    const crowded = parseChartBlock(
+      JSON.stringify({
+        title: "Crowded points",
+        type: "scatter",
+        series: [
+          {
+            name: "Cluster",
+            data: [
+              { x: 0, y: 0 },
+              { x: 10, y: 10 },
+              ...Array.from({ length: 8 }, (_, i) => ({ x: 8, y: 4.9, label: `G${i}` })),
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(crowded.ok, true);
+    if (!crowded.ok) return;
+    const crowdPlot = computeMultiSeriesPlot(crowded.value, 360, 200);
+    const annTops = crowdPlot.annotations.map((a) => a.top);
+    assert.equal(
+      new Set(annTops).size,
+      8,
+      `Expected 8 distinct annotation rows without ping-pong, got ${JSON.stringify(annTops)}`,
+    );
+
+    // All-out-of-domain referenceLines must not shrink padding.right and clip endLabel
+    const allOut = parseChartBlock(
+      JSON.stringify({
+        title: "All out",
+        type: "scatter",
+        series: [{ name: "S1", data: [{ x: 0, y: 0 }, { x: 10, y: 10 }] }],
+        referenceLines: [{ axis: "y", value: 999, label: "Out" }],
+      }),
+    );
+    assert.equal(allOut.ok, true);
+    if (!allOut.ok) return;
+    const outPlot = computeMultiSeriesPlot(allOut.value, 360, 200);
+    assert.equal(outPlot.referenceLines.length, 0);
+    assert.ok(outPlot.padding.right >= 52, `Expected full right padding when all ref lines omitted, got ${outPlot.padding.right}`);
+
+    // Empty referenceLines array rejected on non-coordinate charts
+    const emptyRefBar = parseChartBlock(
+      JSON.stringify({
+        title: "Empty ref bar",
+        type: "bar",
+        data: [{ label: "A", value: 1 }],
+        referenceLines: [],
+      }),
+    );
+    assert.equal(emptyRefBar.ok, false);
+  });
+
+  it("parses and lays out the canonical volcano-chart.json fixture cleanly across widths", () => {
+    const fixturePath = resolve(import.meta.dirname, "../fixtures/volcano-chart.json");
+    const raw = readFileSync(fixturePath, "utf8");
+    const parsed = parseChartBlock(raw);
+    assert.equal(parsed.ok, true, parsed.ok ? undefined : parsed.error);
+    if (!parsed.ok) return;
+
+    assert.equal(parsed.value.type, "scatter");
+    assert.equal(parsed.value.series?.length, 3);
+    assert.equal(parsed.value.referenceLines?.length, 3);
+
+    for (const [width, height] of [
+      [220, 190],
+      [260, 190],
+      [360, 230],
+      [480, 230],
+    ] as const) {
+      const plot = computeMultiSeriesPlot(parsed.value, width, height);
+      assert.equal(plot.referenceLines.length, 3);
+      assert.equal(plot.annotations.length, 6);
+      for (const ann of plot.annotations) {
+        assert.ok(ann.left >= plot.padding.left - 1e-6);
+        assert.ok(ann.left + ann.maxWidth <= width - plot.padding.right + 1e-6);
+        assert.ok(ann.top >= plot.padding.top - 1e-6);
+        assert.ok(ann.top + 15 <= height - plot.padding.bottom + 1e-6);
+        const dot = plot.series[ann.seriesIndex]?.points[ann.pointIndex];
+        assert.ok(dot, "Expected matching dot for annotation");
+        assert.ok(
+          Math.abs(ann.top - dot.py) <= 40,
+          `Expected "${ann.text}" near its dot at ${width}x${height}, got dy=${(ann.top - dot.py).toFixed(1)}`,
+        );
+      }
+    }
   });
 });
