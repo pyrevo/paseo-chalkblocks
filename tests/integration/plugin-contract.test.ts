@@ -59,7 +59,7 @@ describe("paseo-chalkblocks plugin manifest and overview compliance", () => {
     assert.equal(/paseo plugin add|npm install|\bnpm i\b/i.test(overview), false);
     assert.ok(
       overview.includes(
-        "Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo.",
+        "Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo, not affiliated with the OpenGhost project.",
       ),
       "OVERVIEW.md must include exact credit line with OpenGhost link",
     );
@@ -402,10 +402,9 @@ describe("paseo-chalkblocks publishing readiness", () => {
   it("keeps required Paseo listing sections in order inside plugin/OVERVIEW.md", () => {
     const overview = readFileSync(resolve(PLUGIN_DIR, "OVERVIEW.md"), "utf8");
     const headings = [
-      "## What it does",
-      "## How it works",
+      "## What you get",
+      "## Why it is safe",
       "## Setup",
-      "## Capabilities, data, and limits",
     ];
     let prevIndex = -1;
     for (const heading of headings) {
@@ -777,11 +776,12 @@ describe("README.md showcase and accuracy contract", () => {
     assert.ok(checked.length >= 10, `Expected README.md link checker to verify >=10 local links, got ${checked.length}`);
   });
 
-  it("includes CHANGELOG.md (v0.1.0, v0.2.0, v0.3.0, v0.3.1 + rename migration) and CONTRIBUTING.md", () => {
+  it("includes CHANGELOG.md (v0.1.0 through v0.3.2 + rename migration) and CONTRIBUTING.md", () => {
     const changelogPath = resolve(ROOT_DIR, "CHANGELOG.md");
     assert.ok(existsSync(changelogPath), "Expected CHANGELOG.md at repo root");
     const changelog = readFileSync(changelogPath, "utf8");
     for (const token of [
+      "v0.3.2",
       "v0.3.1",
       "v0.3.0",
       "v0.2.0",

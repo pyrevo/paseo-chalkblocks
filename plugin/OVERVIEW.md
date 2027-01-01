@@ -1,36 +1,34 @@
 # Paseo Chalkblocks
 
-Paseo Chalkblocks renders reactive, in-chat visual explanations directly inside Paseo agent chats for science and study, without modifying Paseo's global UI, sidebar, or layout chrome.
+**A marimo-style reactive notebook cell, inside your Paseo chat.**
 
-Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo.
+When you ask an agent to explain something scientific, text alone is a poor teacher. Chalkblocks lets the agent answer with visual blocks you can actually explore: move a slider and the curve, the bars, the outputs, and the verdict update together, live, in place. Reactive like a notebook, safe like a document: no kernel, no code execution, no network, file, or shell access. The agent writes structured JSON; the plugin renders it as something you can poke at.
 
-## What it does
+Built for scientists and students who learn with agents, across fields: statistics, physics, chemistry, engineering, economics, computer science.
 
-The plugin registers six fenced code-block renderers inside Markdown messages:
+## What you get
 
-- `chalk-flow` (aliases `openghost-flow`, `og-flow`): frameless inline flow diagrams with highlighted start and end nodes for pipelines, architectures, and step sequences.
-- `chalk-chart` (aliases `openghost-chart`, `og-chart`): frameless multi-series `line` and `scatter` charts with nice X/Y axis ticks, top legend, and end-of-line value labels, plus `bar` charts, `histogram` distributions, `heatmap` matrices, and `metric` KPI cards with magnitude-aware number formatting and optional `deltaTone`.
-- `chalk-table` (aliases `openghost-table`, `og-table`): searchable, sortable data tables with nested scrolling, numeric column summaries, and row detail inspection.
-- `chalk-trace` (aliases `openghost-trace`, `og-trace`): step-by-step code execution walkthroughs highlighting the active line, changed variables, call stack frames, and output.
-- `chalk-explain` (aliases `openghost-explain`, `og-explain`): lightweight study cards containing a summary, intuition callout, Unicode-formatted formula with symbol legend, conceptual flow with highlighted start and end nodes, takeaways, and common pitfalls.
-- `chalk-interactive` (aliases `openghost-interactive`, `og-sim`): explorable parameter sandboxes with live parametric curves, marker readout, sliders and steppers, preset pills, dynamic comparison bars, live-evaluated math formulas powered by a safe pure recursive-descent parser (no `eval`), and threshold verdict badges.
+Six renderers, emitted by the agent as fenced blocks in its Markdown answers:
 
-Legacy `openghost-*` and `og-*` aliases remain supported permanently so older chats continue rendering unchanged.
+- **Interactive** (`chalk-interactive`): explorable parameter sandboxes. Sliders, steppers, and preset pills drive live parametric curves with a marker readout, dynamic comparison bars, live-evaluated formulas (safe parser, zero `eval`), and threshold verdict badges. This is the one that makes a concept click: drag the temperature, watch the sigmoid sharpen.
+- **Explain** (`chalk-explain`): study cards with a summary, an intuition callout, a Unicode-formatted formula with a symbol legend, takeaways, and common pitfalls.
+- **Chart** (`chalk-chart`): line, scatter, bar, histogram, heatmap, and metric cards, with a host-independent scientific color palette that stays vivid and colorblind-safe on any host theme, including monochrome ones.
+- **Flow** (`chalk-flow`): inline flow diagrams with highlighted start and end nodes, for pipelines, architectures, and step sequences.
+- **Table** (`chalk-table`): searchable, sortable data tables with numeric summaries and row detail inspection.
+- **Trace** (`chalk-trace`): step-by-step code execution walkthroughs with the active line, changed variables, call stack, and output.
 
-Every block provides a toggle between the visual view and raw JSON source. While an agent is still streaming an unclosed fence, a streaming state is shown; if a message ends with an unclosed fence or invalid JSON, the plugin displays a clear error banner alongside the scrollable raw source.
+Every block has a Visual/Source toggle showing the raw JSON, and malformed or still-streaming blocks degrade to a clear error banner plus the scrollable source instead of breaking the chat.
 
-## How it works
+## Why it is safe
 
-Client components are built with React Native primitives (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) and native host chrome tokens paired with an appearance-aware, colorblind-safe scientific data palette for charts and heatmaps so desktop, web, and mobile clients render safely with no DOM APIs. A minimal server hook (`agent.open.before`) appends concise instructions teaching interactive agents when and how to emit the six `chalk-*` block formats when the session supports `appendSystemPrompt`, and logs a diagnostic message when a provider does not support it.
+- Zero third-party runtime dependencies; pure React Native UI, no DOM APIs, so desktop, web, iOS, and Android render identically.
+- No network requests, no file reads or writes, no processes, no custom RPCs or daemon permissions. The plugin only reads the fenced block text inside the message.
+- A minimal server hook teaches interactive agents when and how to emit the six block formats. Background and history sessions do not receive that prompt addition.
 
 ## Setup
 
-- Requires Paseo `0.23.2` or newer on both the daemon and app.
-- No accounts, tokens, external tools, or third-party services are required.
+Requires Paseo 0.23.2 or newer on both daemon and app. No accounts, tokens, external tools, or third-party services.
 
-## Capabilities, data, and limits
+Legacy `openghost-*` and `og-*` fence aliases remain supported permanently, so older chats keep rendering unchanged.
 
-- Contributions: six `addCodeBlockRenderer` registrations for the custom fence languages (with permanent compatibility aliases) plus one strict `json` fallback renderer on the client, and one `agent.open.before` hook on the server.
-- Data access: reads only the fenced block text inside the active message stream. Sends no direct network requests, reads or writes no files, and spawns no processes. In interactive sessions whose provider supports `appendSystemPrompt`, `agent.open.before` appends schema instructions that go to whichever agent provider you selected.
-- Permissions: no custom RPCs or daemon-management permissions are registered.
-- Limits: visual rendering activates when an agent emits one of the six fenced block languages (or a strict matching JSON block); background and history sessions do not receive the system prompt addition.
+Inspired by [OpenGhost](https://github.com/ANDRETRIPOL/OpenGhost); this is an independent community plugin for Paseo, not affiliated with the OpenGhost project.

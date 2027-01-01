@@ -438,6 +438,23 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #33 — Hero Slide & `OVERVIEW.md` Refresh (`v0.3.2`)
+
+- **Date**: 2027-01-01
+- **Issue**: [#33](https://github.com/pyrevo/paseo-chalkblocks/issues/33)
+- **Branch**: `docs/v0.3.2-hero-overview-refresh`
+
+### Decisions & Rationale
+
+1. **Supersede the planned `v0.3.1` registry update with `v0.3.2`**  
+   *Why*: `getpaseo/plugins#8437` merged at `v0.3.0` (`653f47a`, score 4, live on `paseo.sh`) 6 minutes before `v0.3.1` was posted. Landing the refreshed hero slide and rewritten `plugin/OVERVIEW.md` as `v0.3.2` lets a single registry update ship both the `v0.3.1` two-layer scientific palette + flow arrows and the updated storefront presentation.
+2. **Replace duplicate hero slide (`plugin/assets/slide-hero.png`)**  
+   *Why*: The prior hero duplicated slide 2's B-tree/latency preview. The new 1920×1080 hero (`"Learn by touching the model."`, `01 / 07`) leads with the Interactive sigmoid calibration sandbox while keeping `plugin/paseo-plugin.json` `media` order untouched.
+3. **Rewrite `plugin/OVERVIEW.md` for scientists and students first**  
+   *Why*: Replaces the reviewer-catalog tone with the marimo-style reactive notebook framing, leading with `chalk-interactive`, explicit disciplines, `What you get` / `Why it is safe` / `Setup` structure, permanent legacy alias note, and explicit non-affiliation OpenGhost credit. Contract tests in `tests/integration/plugin-contract.test.ts` updated accordingly; zero renderer/code/schema/permission changes.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.
