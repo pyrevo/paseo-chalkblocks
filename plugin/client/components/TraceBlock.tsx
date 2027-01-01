@@ -6,7 +6,7 @@ import {
   computeChangedVariableNames,
   parseTraceBlock,
 } from "../lib/trace-engine.ts";
-import { resolveVisualAccent } from "../lib/theme-colors.ts";
+import { resolveChromeAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
@@ -60,7 +60,7 @@ export function TraceBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontXs = clampFontSize(fontSm - 1);
   const fontCode = clampFontSize(theme.fontSize?.code ?? 12);
   const stack = activeStep.stack;
-  const visualAccent = resolveVisualAccent(theme);
+  const chromeAccent = resolveChromeAccent(theme);
 
   return (
     <BlockFrame
@@ -127,14 +127,14 @@ export function TraceBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                     paddingHorizontal: 6,
                     paddingVertical: 4,
                     borderRadius: 5,
-                    backgroundColor: active ? visualAccent.accent : theme.colors.surface0,
+                    backgroundColor: active ? chromeAccent.accent : theme.colors.surface0,
                     borderWidth: 1,
-                    borderColor: active ? visualAccent.accent : theme.colors.border,
+                    borderColor: active ? chromeAccent.accent : theme.colors.border,
                   }}
                 >
                   <Text
                     style={{
-                      color: active ? visualAccent.accentForeground : theme.colors.foregroundMuted,
+                      color: active ? chromeAccent.accentForeground : theme.colors.foregroundMuted,
                       fontSize: fontXs,
                       fontWeight: "600",
                     }}
@@ -182,13 +182,13 @@ export function TraceBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                         paddingVertical: 2,
                         backgroundColor: isActive ? theme.colors.surface2 : "transparent",
                         borderLeftWidth: 3,
-                        borderLeftColor: isActive ? visualAccent.accent : "transparent",
+                        borderLeftColor: isActive ? chromeAccent.accent : "transparent",
                       }}
                     >
                       <Text
                         style={{
                           width: 28,
-                          color: isActive ? visualAccent.accent : theme.colors.foregroundMuted,
+                          color: isActive ? chromeAccent.accent : theme.colors.foregroundMuted,
                           fontSize: fontCode,
                           fontFamily: MONO_FONT,
                         }}
@@ -250,7 +250,7 @@ export function TraceBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                     >
                       <Text
                         style={{
-                          color: isChanged ? visualAccent.accent : theme.colors.foreground,
+                          color: isChanged ? chromeAccent.accent : theme.colors.foreground,
                           fontSize: fontCode,
                           fontFamily: MONO_FONT,
                           fontWeight: isChanged ? "600" : "400",

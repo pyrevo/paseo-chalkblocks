@@ -11,7 +11,12 @@ import {
   parseChartBlock,
   resolveDeltaTone,
 } from "../lib/chart-math.ts";
-import { pickReadableTextColor, resolveSeriesColor, resolveVisualAccent } from "../lib/theme-colors.ts";
+import {
+  isLightTheme,
+  resolveHeatmapCellStyle,
+  resolveSeriesColor,
+  sampleHeatmapLegend,
+} from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
@@ -100,13 +105,14 @@ function BarView({
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const hasNegative = layout.min < 0;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveSeriesColor("accent", theme);
+  const danger = resolveSeriesColor("danger", theme);
 
   return (
     <View style={{ gap: 6 }}>
       {layout.bars.map((bar) => {
         const selected = selectedIndex === bar.index;
-        const barColor = bar.isNegative ? theme.colors.statusDanger : accent;
+        const barColor = bar.isNegative ? danger : accent;
         const widthPercent = `${Math.max(bar.ratio === 0 ? 0 : 2, Math.round(bar.ratio * 100))}%` as const;
         return (
           <Pressable
@@ -193,7 +199,9 @@ function HistogramView({
   const shouldScroll = layout.bars.length > 6;
   const minBinWidth = compact ? 42 : 48;
   const selectedBar = selectedIndex !== null ? layout.bars[selectedIndex] : undefined;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveSeriesColor("accent", theme);
+  const danger = resolveSeriesColor("danger", theme);
+  const warning = resolveSeriesColor("warning", theme);
 
   const chartBody = (
     <View style={{ gap: 4 }}>
@@ -212,9 +220,9 @@ function HistogramView({
           const selected = selectedIndex === bar.index;
           const heightPx = Math.max(bar.ratio === 0 ? 0 : 4, Math.round(bar.ratio * (barAreaHeight - 24)));
           const barColor = selected
-            ? theme.colors.statusWarning
+            ? warning
             : bar.isNegative
-              ? theme.colors.statusDanger
+              ? danger
               : accent;
           return (
             <Pressable
@@ -319,7 +327,28 @@ function HeatmapView({
   const fontXs = clampFontSize(fontSm - 1);
   const labelWidth = compact ? 64 : 96;
   const cellWidth = compact ? 52 : 76;
-  const visualAccent = resolveVisualAccent(theme);
+  const light = isLightTheme(theme);
+  const isConstant = layout.min === layout.max;
+  const legendSwatches = useMemo(
+    () =>
+      isConstant
+        ? [
+            resolveHeatmapCellStyle(layout.min === 0 ? 0 : 0.6, layout.min < 0, false, theme)
+              .backgroundColor,
+          ]
+        : sampleHeatmapLegend(layout.isDiverging, theme, 9),
+    [isConstant, layout.isDiverging, layout.min, theme],
+  );
+  const absMax = Math.max(Math.abs(layout.min), Math.abs(layout.max));
+  const scaleLabel = isConstant
+    ? "Constant scale"
+    : layout.isDiverging
+      ? light
+        ? "Diverging scale (RdBu)"
+        : "Diverging scale (Coolwarm)"
+      : light
+        ? "Sequential scale (YlGnBu)"
+        : "Sequential scale (Viridis)";
 
   let selectedCell: { rowLabel: string; colLabel: string; value: number } | undefined;
   if (selectedKey) {
@@ -372,21 +401,12 @@ function HeatmapView({
               {row.map((cell) => {
                 const key = `${cell.rowIndex}::${cell.colIndex}`;
                 const selected = selectedKey === key;
-                const isDanger = layout.isDiverging && cell.isNegative;
-                const baseColor = isDanger ? theme.colors.statusDanger : visualAccent.accent;
-                // Cap danger overlay opacity because PluginTheme has no dangerForeground token.
-                const maxOpacity = isDanger ? 0.42 : 0.85;
-                const bgOpacity = Math.max(0.08, Math.min(maxOpacity, cell.intensity * maxOpacity));
-                const textColor = isDanger
-                  ? theme.colors.foreground
-                  : pickReadableTextColor(
-                      theme.colors.surface1,
-                      baseColor,
-                      bgOpacity,
-                      theme.colors.foreground,
-                      visualAccent.accentForeground,
-                      cell.intensity >= 0.55 ? visualAccent.accentForeground : theme.colors.foreground,
-                    );
+                const cellStyle = resolveHeatmapCellStyle(
+                  cell.intensity,
+                  cell.isNegative,
+                  layout.isDiverging,
+                  theme,
+                );
                 return (
                   <Pressable
                     key={key}
@@ -403,25 +423,13 @@ function HeatmapView({
                       overflow: "hidden",
                       borderWidth: selected ? 2 : 1,
                       borderColor: selected ? theme.colors.foreground : theme.colors.border,
-                      backgroundColor: theme.colors.surface1,
+                      backgroundColor: cellStyle.backgroundColor,
                     }}
                   >
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: baseColor,
-                        opacity: bgOpacity,
-                      }}
-                    />
                     <Text
                       numberOfLines={1}
                       style={{
-                        color: textColor,
+                        color: cellStyle.textColor,
                         fontSize: fontXs,
                         fontWeight: "600",
                       }}
@@ -441,9 +449,71 @@ function HeatmapView({
           {selectedCell.rowLabel} × {selectedCell.colLabel}: {formatNumber(selectedCell.value, spec.unit)}
         </Text>
       ) : null}
+      <View style={{ maxWidth: 260, gap: 3 }}>
+        <View
+          accessibilityRole="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{
+            height: 6,
+            borderRadius: 3,
+            overflow: "hidden",
+            flexDirection: "row",
+          }}
+        >
+          {legendSwatches.map((hex, idx) => (
+            <View key={`swatch-${idx}`} style={{ flex: 1, backgroundColor: hex }} />
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+          {isConstant ? (
+            <Text
+              numberOfLines={1}
+              style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, flexShrink: 1 }}
+            >
+              {formatNumber(layout.min, spec.unit)}
+            </Text>
+          ) : layout.isDiverging ? (
+            <>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, flexShrink: 1 }}
+              >
+                {formatNumber(-absMax, spec.unit)}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, flexShrink: 1 }}
+              >
+                {formatNumber(0, spec.unit)}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, flexShrink: 1 }}
+              >
+                +{formatNumber(absMax, spec.unit)}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, flexShrink: 1 }}
+              >
+                {formatNumber(layout.min, spec.unit)}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, flexShrink: 1 }}
+              >
+                {formatNumber(layout.max, spec.unit)}
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
-        Range: {formatNumber(layout.min, spec.unit)} to {formatNumber(layout.max, spec.unit)}
-        {layout.isDiverging ? " • Diverging scale (− danger / + accent)" : ""}
+        Range: {formatNumber(layout.min, spec.unit)} to {formatNumber(layout.max, spec.unit)} • {scaleLabel}
       </Text>
     </View>
   );

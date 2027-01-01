@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { FlowEmphasis } from "../../shared/flow.ts";
 import { parseFlowBlock, resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
-import { resolveVisualAccent } from "../lib/theme-colors.ts";
+import { resolveChromeAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
 
@@ -13,7 +13,7 @@ function resolveBorderColor(
 ): string {
   switch (emphasis) {
     case "accent":
-      return resolveVisualAccent(theme).accent;
+      return resolveChromeAccent(theme).accent;
     case "success":
       return theme.colors.statusSuccess;
     case "warning":
@@ -119,35 +119,59 @@ export function FlowBlock({ input }: { input: PluginCodeBlockRenderInput }) {
 
         {idx < total - 1 ? (
           vertical ? (
-            <View style={{ alignItems: "center", paddingVertical: 2 }}>
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm }}>↓</Text>
+            <View pointerEvents="none" style={{ alignItems: "center", paddingVertical: 3 }}>
+              <View
+                style={{
+                  width: 2,
+                  height: 12,
+                  backgroundColor: theme.colors.foregroundMuted,
+                }}
+              />
+              <View
+                style={{
+                  width: 0,
+                  height: 0,
+                  borderLeftWidth: 5,
+                  borderRightWidth: 5,
+                  borderTopWidth: 7,
+                  borderLeftColor: "transparent",
+                  borderRightColor: "transparent",
+                  borderTopColor: theme.colors.foregroundMuted,
+                  marginTop: -1,
+                }}
+              />
             </View>
           ) : (
             <View
+              pointerEvents="none"
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                width: 24,
+                width: 30,
+                paddingHorizontal: 3,
                 justifyContent: "center",
               }}
             >
               <View
                 style={{
-                  height: 1,
+                  height: 2,
                   flex: 1,
-                  backgroundColor: theme.colors.border,
+                  backgroundColor: theme.colors.foregroundMuted,
                 }}
               />
-              <Text
+              <View
                 style={{
-                  color: theme.colors.foregroundMuted,
-                  fontSize: fontXs,
-                  lineHeight: fontXs,
-                  marginLeft: -2,
+                  width: 0,
+                  height: 0,
+                  borderTopWidth: 5,
+                  borderBottomWidth: 5,
+                  borderLeftWidth: 7,
+                  borderTopColor: "transparent",
+                  borderBottomColor: "transparent",
+                  borderLeftColor: theme.colors.foregroundMuted,
+                  marginLeft: -1,
                 }}
-              >
-                ›
-              </Text>
+              />
             </View>
           )
         ) : null}

@@ -25,7 +25,7 @@ import { hasCombiningDiacritic } from "../lib/math-format.ts";
 import {
   resolveSeriesColor,
   resolveThresholdColor,
-  resolveVisualAccent,
+  resolveChromeAccent,
 } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
@@ -321,7 +321,7 @@ function ParamSlider({
   const fontXs = clampFontSize(fontSm - 1);
   const step = resolveParamStep(param);
   const ratio = paramValueToRatio(value, param);
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveChromeAccent(theme).accent;
   const atMin = value <= param.min;
   const atMax = value >= param.max;
   const thumbLeft =
@@ -494,7 +494,7 @@ function InteractiveContent({
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveChromeAccent(theme).accent;
 
   const hasNegativeBar = computed.bars.some((b) => b.isNegative);
   const isModified = spec.params.some(

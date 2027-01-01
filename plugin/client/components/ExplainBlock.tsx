@@ -4,7 +4,7 @@ import { Platform, ScrollView, Text, View } from "react-native";
 import { parseExplainBlock } from "../lib/explain-model.ts";
 import { resolveFlowNodeEmphasis } from "../lib/flow-model.ts";
 import { formatMathExpression, hasCombiningDiacritic } from "../lib/math-format.ts";
-import { resolveVisualAccent } from "../lib/theme-colors.ts";
+import { resolveChromeAccent } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
@@ -55,7 +55,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveChromeAccent(theme).accent;
   const fontCodeXs = clampFontSize((theme.fontSize?.code ?? 12) - 1);
   const flow = spec.flow;
   const verticalFlow = layout.compact;
@@ -110,29 +110,59 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
         </View>
         {idx < flow.length - 1 ? (
           verticalFlow ? (
-            <View style={{ alignItems: "center", paddingVertical: 2 }}>
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSm }}>↓</Text>
+            <View pointerEvents="none" style={{ alignItems: "center", paddingVertical: 3 }}>
+              <View
+                style={{
+                  width: 2,
+                  height: 12,
+                  backgroundColor: theme.colors.foregroundMuted,
+                }}
+              />
+              <View
+                style={{
+                  width: 0,
+                  height: 0,
+                  borderLeftWidth: 5,
+                  borderRightWidth: 5,
+                  borderTopWidth: 7,
+                  borderLeftColor: "transparent",
+                  borderRightColor: "transparent",
+                  borderTopColor: theme.colors.foregroundMuted,
+                  marginTop: -1,
+                }}
+              />
             </View>
           ) : (
             <View
+              pointerEvents="none"
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                width: 24,
+                width: 30,
+                paddingHorizontal: 3,
                 justifyContent: "center",
               }}
             >
-              <View style={{ height: 1, flex: 1, backgroundColor: theme.colors.border }} />
-              <Text
+              <View
                 style={{
-                  color: theme.colors.foregroundMuted,
-                  fontSize: fontXs,
-                  lineHeight: fontXs,
-                  marginLeft: -2,
+                  height: 2,
+                  flex: 1,
+                  backgroundColor: theme.colors.foregroundMuted,
                 }}
-              >
-                ›
-              </Text>
+              />
+              <View
+                style={{
+                  width: 0,
+                  height: 0,
+                  borderTopWidth: 5,
+                  borderBottomWidth: 5,
+                  borderLeftWidth: 7,
+                  borderTopColor: "transparent",
+                  borderBottomColor: "transparent",
+                  borderLeftColor: theme.colors.foregroundMuted,
+                  marginLeft: -1,
+                }}
+              />
             </View>
           )
         ) : null}

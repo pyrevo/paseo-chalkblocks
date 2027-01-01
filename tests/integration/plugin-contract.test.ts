@@ -157,7 +157,7 @@ describe("paseo runtime boundary and cross-platform audit", () => {
       assert.equal(
         /theme\.colors\.accent(?:Foreground)?\b/.test(content),
         false,
-        `Direct theme.colors.accent usage detected in ${file}; use resolveVisualAccent/resolveSeriesColor instead`,
+        `Direct theme.colors.accent usage detected in ${file}; use resolveChromeAccent/resolveSeriesColor/resolveHeatmapCellStyle instead`,
       );
     }
   });
@@ -777,11 +777,12 @@ describe("README.md showcase and accuracy contract", () => {
     assert.ok(checked.length >= 10, `Expected README.md link checker to verify >=10 local links, got ${checked.length}`);
   });
 
-  it("includes CHANGELOG.md (v0.1.0, v0.2.0, v0.3.0 + rename migration) and CONTRIBUTING.md", () => {
+  it("includes CHANGELOG.md (v0.1.0, v0.2.0, v0.3.0, v0.3.1 + rename migration) and CONTRIBUTING.md", () => {
     const changelogPath = resolve(ROOT_DIR, "CHANGELOG.md");
     assert.ok(existsSync(changelogPath), "Expected CHANGELOG.md at repo root");
     const changelog = readFileSync(changelogPath, "utf8");
     for (const token of [
+      "v0.3.1",
       "v0.3.0",
       "v0.2.0",
       "v0.1.0",

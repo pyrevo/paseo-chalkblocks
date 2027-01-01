@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { resolveVisualAccent } from "../lib/theme-colors.ts";
+import { resolveChromeAccent } from "../lib/theme-colors.ts";
 import { MONO_FONT, clampFontSize } from "./typography.ts";
 
 export interface BlockFrameProps {
@@ -42,7 +42,7 @@ export function BlockFrame({
   const fontBase = theme.fontSize?.base ?? 14;
   const fontCode = clampFontSize(theme.fontSize?.code ?? 12);
   const pad = compact ? 10 : 14;
-  const accent = resolveVisualAccent(theme).accent;
+  const accent = resolveChromeAccent(theme).accent;
 
   const isStreaming = !closed && phase === "streaming";
   const effectiveError =

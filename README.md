@@ -23,7 +23,7 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 
 **Security & platform posture**:
 - Zero third-party runtime plugin dependencies; zero shell commands, file I/O, network calls, or custom RPCs on the daemon.
-- Pure React Native UI (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) using host `theme.colors` and `theme.fontSize` (with an automatic high-contrast blue accent fallback when a host theme uses a monochrome white/black accent) — works across Desktop, Web, and Mobile with zero DOM hacks.
+- Pure React Native UI (`View`, `Text`, `Pressable`, `ScrollView`, `TextInput`) with a two-layer color architecture: native host `theme.colors` for UI chrome paired with an appearance-aware, colorblind-safe scientific data palette (Okabe-Ito categorical series/bars plus symmetric Coolwarm/RdBu diverging and Viridis/YlGnBu sequential heatmap colormaps with a visual colorbar legend) — works across Desktop, Web, and Mobile with zero DOM hacks.
 - Every block includes a `Visual / Source` toggle, a streaming indicator while `!closed && phase === "streaming"`, an unclosed-fence error banner when `!closed && phase === "complete"`, and a scrollable raw-JSON fallback on validation errors.
 - Includes a strict `json` fallback renderer (`chalk-json-fallback`) for models that accidentally tag a valid Chalkblocks payload with ` ```json `; normal JSON blocks remain untouched.
 
@@ -37,7 +37,7 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 2. Install from GitHub or from a local checkout:
    ```bash
    # Recommended pinned six-renderer release
-   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.0
+   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.1
 
    # Or track latest changes on main
    paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref main
