@@ -2,6 +2,14 @@
 
 All notable changes to **Paseo Chalkblocks** (formerly *Paseo OpenGhost*) are documented in this file.
 
+## `v0.3.2` — 2027-01-01
+
+*Docs and showcase media refresh only (no renderer, schema, or permission changes).*
+
+### Changed
+- **New hero slide** (`plugin/assets/slide-hero.png`): replaced the duplicated B-tree/latency preview with the Interactive sigmoid calibration showcase (`"Learn by touching the model."`, 1920×1080, `01 / 07`, manifest media order unchanged).
+- **Store listing rewrite** (`plugin/OVERVIEW.md`): reframed around the marimo-in-chat science & learning positioning, leading with `chalk-interactive`, explicit cross-discipline audience, safety/setup sections, permanent legacy alias note, and non-affiliation OpenGhost credit line.
+
 ## `v0.3.1` — 2027-01-01
 
 ### Fixed

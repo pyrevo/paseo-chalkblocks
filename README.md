@@ -37,7 +37,7 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 2. Install from GitHub or from a local checkout:
    ```bash
    # Recommended pinned six-renderer release
-   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.1
+   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.2
 
    # Or track latest changes on main
    paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref main

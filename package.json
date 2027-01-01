@@ -1,6 +1,6 @@
 {
   "name": "paseo-chalkblocks",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "In-chat visual explanation plugin for Paseo, plus Cycle 1 evaluation harness and curated presets for science and study.",
