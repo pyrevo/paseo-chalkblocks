@@ -530,6 +530,7 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 - Added `oklchToRgb` and translucent `accent` alpha compositing (bailing out when `surface` alpha `< 1`) inside `resolveChromeAccent`.
 - Deduplicated normalized names inside `assignStableSeriesPaletteSlots` so duplicate names always share one slot without shifting unrelated series, and tightened docs on reorder-stability for fixed sets + `#56A8E8 → #56B4E9` alignment.
 - Moved `resolvePlotSeriesColor` below all imports in `ChartBlock.tsx`, kept single-series `spec.series` charts on primary accent blue when `s.color` is omitted, moved the 6-series slot test to its own `describe` block, tightened `midGray` contrast check to `>= 4.5`, and added tests for `surface2`, `oklch`, translucent `rgba`, and duplicate names.
+- Colored right-edge `endLabel` values in `MultiSeriesCoordinateView` with each series' own `color` (WCAG AA >= 4.5:1 on `surface0` for all categorical/data palette slots; `"muted"` keeps `foregroundMuted`) instead of plain `theme.colors.foreground`, preserving the top legend for narrow/mobile widths.
 
 ---
 

@@ -948,7 +948,7 @@ function MultiSeriesCoordinateView({
                     left: padding.left + innerWidth + 8,
                     top: s.endLabelY - 8,
                     width: padding.right - 10,
-                    color: theme.colors.foreground,
+                    color,
                     fontSize: fontXs,
                     fontWeight: "600",
                   }}
