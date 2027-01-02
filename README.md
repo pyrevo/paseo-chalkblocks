@@ -31,13 +31,16 @@ Registers six cross-platform React Native fenced code-block renderers inside cha
 
 **Requires Paseo `>= 0.23.2` on both the daemon and app.**
 
-> **Rename note**: Renamed from `paseo-openghost` to `paseo-chalkblocks` (31 December 2026) to respect the inspiring project's name clause. All `openghost-*` and `og-*` fence tags remain permanent compatibility aliases. The `pyrevo/paseo-chalkblocks` registry listing ships with `v0.3.0`.
+> **Rename note**: Renamed from `paseo-openghost` to `paseo-chalkblocks` (31 December 2026) to respect the inspiring project's name clause. All `openghost-*` and `og-*` fence tags remain permanent compatibility aliases. Live on the [Paseo Plugin Registry](https://paseo.sh/plugins/pyrevo/paseo-chalkblocks) as `pyrevo/paseo-chalkblocks`.
 
 1. Enable plugins in Paseo (`Settings -> Plugins -> Enable plugins`).
-2. Install from GitHub or from a local checkout:
+2. Install from the official Paseo Plugin Registry (recommended) or from GitHub / a local checkout:
    ```bash
-   # Recommended pinned six-renderer release
-   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.2
+   # Recommended: official Paseo Plugin Registry
+   paseo plugin add pyrevo/paseo-chalkblocks
+
+   # Or install a pinned GitHub release tag directly
+   paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.4.0
 
    # Or track latest changes on main
    paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref main

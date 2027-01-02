@@ -11,7 +11,9 @@ import {
   computeNiceTicks,
   computeScatterPoints,
   formatNumber,
+  formatBarSelectionDetail,
   formatUncertainty,
+  isCompositionalBarLayout,
   parseChartBlock,
   resolveDeltaTone,
   resolveUncertaintyBounds,
@@ -1520,5 +1522,353 @@ describe("6-series categorical palette slot assignment", () => {
     assert.equal(vPlot.series[0]?.explicitColor, "danger");
     assert.equal(vPlot.series[1]?.explicitColor, "accent");
     assert.equal(vPlot.series[2]?.explicitColor, "muted");
+  });
+});
+
+describe("isCompositionalBarLayout and formatBarSelectionDetail", () => {
+  it("suppresses share-of-total on Model AUC ± SE uncertainty bars and shows interval + ±error", () => {
+    const parsed = parseChartBlock(
+      JSON.stringify({
+        title: "Model AUC ± SE",
+        type: "bar",
+        data: [
+          { label: "XGBoost", value: 0.91, error: 0.02 },
+          { label: "LightGBM", value: 0.9, error: 0.025 },
+          { label: "Random Forest", value: 0.87, error: 0.04 },
+          { label: "Logistic", value: 0.83, error: 0.03 },
+        ],
+      }),
+    );
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    const layout = computeBarLayout(parsed.value);
+    assert.equal(isCompositionalBarLayout(parsed.value, layout), false);
+
+    const lightgbm = layout.bars[1];
+    assert.ok(lightgbm);
+    const detail = formatBarSelectionDetail(lightgbm, layout, parsed.value);
+    assert.equal(/share/i.test(detail), false, `Expected no share wording, got: ${detail}`);
+    assert.ok(detail.includes("0.875"), `Expected lower bound 0.875, got: ${detail}`);
+    assert.ok(detail.includes("0.925"), `Expected upper bound 0.925, got: ${detail}`);
+    assert.ok(detail.includes("±0.025"), `Expected ±0.025, got: ${detail}`);
+  });
+
+  it("handles crossing-zero uncertainty, asymmetric CI, and zero-error bars cleanly", () => {
+    const crossing = parseChartBlock(
+      JSON.stringify({
+        title: "Effect ± SE",
+        type: "bar",
+        data: [
+          { label: "Treatment", value: 0.2, error: 0.5 },
+          { label: "Control", value: 0.5, error: 0 },
+        ],
+      }),
+    );
+    assert.equal(crossing.ok, true);
+    if (!crossing.ok) return;
+    const crossingLayout = computeBarLayout(crossing.value);
+    assert.equal(crossingLayout.bars[0]?.lowClipped, true);
+    const treatmentDetail = formatBarSelectionDetail(crossingLayout.bars[0]!, crossingLayout, crossing.value);
+    assert.equal(/share/i.test(treatmentDetail), false);
+    assert.ok(treatmentDetail.includes("-0.3"));
+    assert.ok(treatmentDetail.includes("0.7"));
+    assert.ok(treatmentDetail.includes("±0.5"));
+
+    const zeroErrDetail = formatBarSelectionDetail(crossingLayout.bars[1]!, crossingLayout, crossing.value);
+    assert.equal(/share/i.test(zeroErrDetail), false);
+    assert.equal(zeroErrDetail, "Value: 0.5 (±0)");
+
+    const asym = parseChartBlock(
+      JSON.stringify({
+        title: "Bootstrap CI",
+        type: "bar",
+        data: [
+          { label: "A", value: 0.88, ciLow: 0.82, ciHigh: 0.93 },
+          { label: "B", value: 0.79, ciLow: 0.72, ciHigh: 0.85 },
+        ],
+      }),
+    );
+    assert.equal(asym.ok, true);
+    if (!asym.ok) return;
+    const asymLayout = computeBarLayout(asym.value);
+    const asymDetail = formatBarSelectionDetail(asymLayout.bars[0]!, asymLayout, asym.value);
+    assert.equal(asymDetail, "Interval: 0.82 to 0.93");
+    assert.equal(asymDetail.includes("±"), false);
+  });
+
+  it("treats unitless [0,1] scores summing > 1.05, intensive units, signed bars, single bars, and zero-total bars as non-compositional", () => {
+    // Unitless AUC/F1 scores summing to 3.51 > 1.05
+    const scores = parseChartBlock(
+      JSON.stringify({
+        title: "AUC Scores",
+        type: "bar",
+        data: [
+          { label: "XGBoost", value: 0.91 },
+          { label: "LightGBM", value: 0.9 },
+          { label: "RF", value: 0.87 },
+          { label: "LR", value: 0.83 },
+        ],
+      }),
+    );
+    assert.equal(scores.ok, true);
+    if (!scores.ok) return;
+    const scoresLayout = computeBarLayout(scores.value);
+    assert.equal(isCompositionalBarLayout(scores.value, scoresLayout), false);
+    assert.equal(
+      formatBarSelectionDetail(scoresLayout.bars[1]!, scoresLayout, scores.value),
+      "Value: 0.9 • Rank #2 of 4",
+    );
+
+    // Intensive / rate / score units (including compound slash units)
+    for (const unit of ["ms", "pp", "%", "AUC", "°C", "r", "R²", "Hz", "nats", "dB", "km/h", "tokens/s"]) {
+      const p = parseChartBlock(
+        JSON.stringify({
+          title: `Unit ${unit}`,
+          type: "bar",
+          unit,
+          data: [
+            { label: "A", value: 10 },
+            { label: "B", value: 20 },
+          ],
+        }),
+      );
+      assert.equal(p.ok, true);
+      if (!p.ok) return;
+      const l = computeBarLayout(p.value);
+      assert.equal(isCompositionalBarLayout(p.value, l), false, `Expected unit "${unit}" to be non-compositional`);
+      const d = formatBarSelectionDetail(l.bars[0]!, l, p.value);
+      assert.equal(/share/i.test(d), false, `Expected no share for unit "${unit}", got: ${d}`);
+      assert.ok(d.includes("Rank #2 of 2"), `Expected rank for unit "${unit}", got: ${d}`);
+    }
+
+    // Signed negative bars
+    const signed = parseChartBlock(
+      JSON.stringify({
+        title: "Residuals",
+        type: "bar",
+        data: [
+          { label: "XGBoost", value: 0.021 },
+          { label: "LightGBM", value: -0.014 },
+          { label: "RF", value: 0.033 },
+        ],
+      }),
+    );
+    assert.equal(signed.ok, true);
+    if (!signed.ok) return;
+    assert.equal(isCompositionalBarLayout(signed.value, computeBarLayout(signed.value)), false);
+
+    // Single bar chart (no Rank #1 of 1, no Share)
+    const single = parseChartBlock(
+      JSON.stringify({
+        title: "Single",
+        type: "bar",
+        data: [{ label: "Only", value: 42 }],
+      }),
+    );
+    assert.equal(single.ok, true);
+    if (!single.ok) return;
+    const singleLayout = computeBarLayout(single.value);
+    assert.equal(isCompositionalBarLayout(single.value, singleLayout), false);
+    assert.equal(formatBarSelectionDetail(singleLayout.bars[0]!, singleLayout, single.value), "Value: 42");
+
+    // Zero-total bar chart
+    const zeros = parseChartBlock(
+      JSON.stringify({
+        title: "Zeros",
+        type: "bar",
+        data: [
+          { label: "A", value: 0 },
+          { label: "B", value: 0 },
+        ],
+      }),
+    );
+    assert.equal(zeros.ok, true);
+    if (!zeros.ok) return;
+    assert.equal(isCompositionalBarLayout(zeros.value, computeBarLayout(zeros.value)), false);
+  });
+
+  it("keeps Share of total on compositional counts and proportions <= 1.05 and preserves bar.group", () => {
+    const counts = parseChartBlock(
+      JSON.stringify({
+        title: "Traffic",
+        type: "bar",
+        unit: "requests",
+        data: [
+          { label: "Web", value: 45, group: "direct" },
+          { label: "API", value: 30 },
+          { label: "CLI", value: 25 },
+        ],
+      }),
+    );
+    assert.equal(counts.ok, true);
+    if (!counts.ok) return;
+    const countsLayout = computeBarLayout(counts.value);
+    assert.equal(isCompositionalBarLayout(counts.value, countsLayout), true);
+    assert.equal(
+      formatBarSelectionDetail(countsLayout.bars[0]!, countsLayout, counts.value),
+      "Share of total: 45% • Group: direct",
+    );
+
+    const props = parseChartBlock(
+      JSON.stringify({
+        title: "Mix",
+        type: "bar",
+        data: [
+          { label: "Train", value: 0.4 },
+          { label: "Val", value: 0.35 },
+          { label: "Test", value: 0.25 },
+        ],
+      }),
+    );
+    assert.equal(props.ok, true);
+    if (!props.ok) return;
+    const propsLayout = computeBarLayout(props.value);
+    assert.equal(isCompositionalBarLayout(props.value, propsLayout), true);
+    assert.equal(
+      formatBarSelectionDetail(propsLayout.bars[0]!, propsLayout, props.value),
+      "Share of total: 40%",
+    );
+
+    // Group also preserved in non-compositional uncertainty output
+    const groupedAuc = parseChartBlock(
+      JSON.stringify({
+        title: "Grouped AUC",
+        type: "bar",
+        data: [
+          { label: "XGBoost", value: 0.91, error: 0.02, group: "gbdt" },
+          { label: "LR", value: 0.83, error: 0.03, group: "linear" },
+        ],
+      }),
+    );
+    assert.equal(groupedAuc.ok, true);
+    if (!groupedAuc.ok) return;
+    const groupedLayout = computeBarLayout(groupedAuc.value);
+    assert.equal(
+      formatBarSelectionDetail(groupedLayout.bars[0]!, groupedLayout, groupedAuc.value),
+      "Interval: 0.89 to 0.93 (±0.02) • Group: gbdt",
+    );
+  });
+
+  it("handles mixed per-bar units, interval units, zero-width asymmetric CIs, empty unit override, percent alias, and non-finite inputs", () => {
+    // Mixed per-bar units: neither compositional nor ranked
+    const mixed = parseChartBlock(
+      JSON.stringify({
+        title: "Mixed",
+        type: "bar",
+        data: [
+          { label: "Revenue", value: 500, unit: "USD" },
+          { label: "Users", value: 200, unit: "users" },
+        ],
+      }),
+    );
+    assert.equal(mixed.ok, true);
+    if (!mixed.ok) return;
+    const mixedLayout = computeBarLayout(mixed.value);
+    assert.equal(isCompositionalBarLayout(mixed.value, mixedLayout), false);
+    assert.equal(formatBarSelectionDetail(mixedLayout.bars[0]!, mixedLayout, mixed.value), "Value: 500 USD");
+
+    // Units shown on both interval bounds
+    const pctErr = parseChartBlock(
+      JSON.stringify({
+        title: "Recall",
+        type: "bar",
+        unit: "%",
+        data: [
+          { label: "A", value: 90, error: 2 },
+          { label: "B", value: 84, error: 3 },
+        ],
+      }),
+    );
+    assert.equal(pctErr.ok, true);
+    if (!pctErr.ok) return;
+    const pctLayout = computeBarLayout(pctErr.value);
+    assert.equal(
+      formatBarSelectionDetail(pctLayout.bars[0]!, pctLayout, pctErr.value),
+      "Interval: 88% to 92% (±2%)",
+    );
+
+    // Zero-width asymmetric CI renders cleanly without bracketed duplicate
+    const zeroAsym = parseChartBlock(
+      JSON.stringify({
+        title: "Tight CI",
+        type: "bar",
+        data: [{ label: "A", value: 0.5, ciLow: 0.5, ciHigh: 0.5 }],
+      }),
+    );
+    assert.equal(zeroAsym.ok, true);
+    if (!zeroAsym.ok) return;
+    const zeroAsymLayout = computeBarLayout(zeroAsym.value);
+    assert.equal(
+      formatBarSelectionDetail(zeroAsymLayout.bars[0]!, zeroAsymLayout, zeroAsym.value),
+      "Interval: 0.5 to 0.5",
+    );
+
+    // Empty-string bar.unit falls back to spec.unit
+    const emptyUnit = parseChartBlock(
+      JSON.stringify({
+        title: "Latency",
+        type: "bar",
+        unit: "ms",
+        data: [
+          { label: "A", value: 12, unit: "" },
+          { label: "B", value: 24 },
+        ],
+      }),
+    );
+    assert.equal(emptyUnit.ok, true);
+    if (!emptyUnit.ok) return;
+    const emptyUnitLayout = computeBarLayout(emptyUnit.value);
+    assert.equal(
+      formatBarSelectionDetail(emptyUnitLayout.bars[0]!, emptyUnitLayout, emptyUnit.value),
+      "Value: 12 ms • Rank #2 of 2",
+    );
+
+    // "percent" unit alias is non-compositional
+    const percentUnit = parseChartBlock(
+      JSON.stringify({
+        title: "Accuracy",
+        type: "bar",
+        unit: "percent",
+        data: [
+          { label: "A", value: 91 },
+          { label: "B", value: 88 },
+        ],
+      }),
+    );
+    assert.equal(percentUnit.ok, true);
+    if (!percentUnit.ok) return;
+    assert.equal(isCompositionalBarLayout(percentUnit.value, computeBarLayout(percentUnit.value)), false);
+
+    // Overflow total (Infinity) and direct NaN bypass never produce Share or #1 rank for NaN
+    const overflow = parseChartBlock(
+      JSON.stringify({
+        title: "Overflow",
+        type: "bar",
+        data: [
+          { label: "A", value: 1e308 },
+          { label: "B", value: 1e308 },
+        ],
+      }),
+    );
+    assert.equal(overflow.ok, true);
+    if (!overflow.ok) return;
+    assert.equal(isCompositionalBarLayout(overflow.value, computeBarLayout(overflow.value)), false);
+
+    const nanSpec = {
+      title: "Direct NaN",
+      type: "bar" as const,
+      data: [
+        { label: "Bad", value: Number.NaN },
+        { label: "Best", value: 10 },
+        { label: "Second", value: 5 },
+      ],
+    };
+    const nanLayout = computeBarLayout(nanSpec);
+    assert.equal(isCompositionalBarLayout(nanSpec, nanLayout), false);
+    assert.equal(formatBarSelectionDetail(nanLayout.bars[0]!, nanLayout, nanSpec), "Value: NaN");
+    assert.equal(
+      formatBarSelectionDetail(nanLayout.bars[1]!, nanLayout, nanSpec),
+      "Value: 10 • Rank #1 of 2",
+    );
   });
 });

@@ -534,6 +534,29 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #41 — Release Prep `v0.4.0` & Non-Compositional Bar Detail Fix
+
+- **Date**: 2027-01-02
+- **Issue**: [#41](https://github.com/pyrevo/paseo-chalkblocks/issues/41)
+- **Branch**: `release/v0.4.0`
+
+### Decisions & Rationale
+
+1. **Resolve PR #38 visual review comment with zero new schema fields**  
+   *Why*: Tapping `LightGBM` in `Model AUC ± SE` showed `"Share of absolute total: 26% • ±0.025"`, which is scientifically meaningless for non-compositional metrics. Added `isCompositionalBarLayout` and `formatBarSelectionDetail` in `plugin/client/lib/chart-math.ts` (suppressing share-of-total on uncertainty bars, signed negative values, intensive/rate/score/physical units including compound slash units, unitless `[0, 1]` scales summing `> 1.05`, single bars, and zero totals) without widening the JSON schema. Shows exact intervals (`Interval: low to high (±error)` / `Interval: low to high` / `Value: v (±0)`), `Value • Rank #k of N`, or `Share of total: X%` for genuine compositions.
+2. **Expand `plugin/paseo-plugin.json` `"media"` to 10 entries without pixel-editing slides 1–6**  
+   *Why*: Added `assets/slide-volcano.png` (`08`) and `assets/slide-uncertainty.png` (`09`) (both 1920×1080 RGB PNG, zero OpenGhost/version text). Existing slides 1–6 carry a subtle vertical grid behind `01 / 07`..`06 / 07`, so we intentionally avoided destructive pixel patching and kept them intact until source slides are re-exported without denominators.
+3. **Promote live registry listing & bump `0.3.2` → `0.4.0`**  
+   *Why*: `pyrevo/paseo-chalkblocks` is live on `paseo.sh`, so `README.md` now leads with `paseo plugin add pyrevo/paseo-chalkblocks` and links `https://paseo.sh/plugins/pyrevo/paseo-chalkblocks`. Version synced across `package.json`, `plugin/package.json`, `plugin/package-lock.json`, `CHANGELOG.md`, and `docs/PUBLISHING.md`. Tag `v0.4.0` and registry update submission remain gated on explicit maintainer confirmation.
+
+### Adversarial Review Outcomes (Issue #41)
+
+- Rejected composition and ranking when per-bar resolved units differ (`hasConsistentBarUnits`), prevented `bar.unit: ""` from overriding `spec.unit`, and added missing unit aliases (`percent`, `percentage`, `auroc`, `auprc`, `accuracy`, `acc`, `precision`, `recall`, `bleu`, `rouge`, `ppl`, `perplexity`, `loss`, `pts`, `points`, `mph`, `kph`, `rpm`).
+- Guarded `HistogramView` tap details with `isCompositionalBarLayout(spec, layout)` and removed all `"absolute total"` wording from `ChartBlock.tsx` (enforced by regex contract test).
+- Guarded `isCompositionalBarLayout` against non-finite `total` (`Infinity`), excluded non-finite values from ranking, formatted `unit` on both interval bounds (`Interval: 88% to 92% (±2%)`), rendered zero-width asymmetric CIs cleanly (`Interval: 0.5 to 0.5`), and updated `docs/PUBLISHING.md` section 4 wording for updating an existing live listing.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

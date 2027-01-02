@@ -2,6 +2,17 @@
 
 All notable changes to **Paseo Chalkblocks** (formerly *Paseo OpenGhost*) are documented in this file.
 
+## `v0.4.0` — 2027-01-02
+
+### Added
+- **Reference lines & scatter point annotations** (#35 / PR #36): optional `referenceLines` (`MAX_REFERENCE_LINES = 6`, solid/dashed pure React Native segments with clamped, collision-avoided labels) on `line` and `scatter`, plus minimal scatter point annotations (`MAX_SCATTER_ANNOTATIONS = 12`) using `series[].data[].label` — unlocking Volcano / effect-size vs significance plots (`tests/fixtures/volcano-chart.json`).
+- **Error bars & confidence bands** (#37 / PR #38): optional symmetric `error` or paired asymmetric `ciLow`/`ciHigh` on `bar`, `line`, and `scatter`; smooth parent-composited shaded confidence bands on `line` by default (`band: true`, `needsOffscreenAlphaCompositing`) with `band: false` for discrete whiskers; crossing-zero bar clipping guard (`lowClipped`); canonical fixture (`tests/fixtures/confidence-band-chart.json`).
+- **6-series Okabe-Ito/Tol palette & role-based WCAG host-accent guard** (#39 / PR #40): colorblind-safe categorical palette with order-independent slot assignment per fixed set of series names (avoiding `muted` and host `status*` tokens), role-based contrast guard on chromatic host accents (`"text"` ≥ 4.5:1 / `"graphic"` ≥ 3.0:1 against enclosing `surface0`/`surface1`/`surface2`, with `oklch` and translucent alpha support), and series-colored right-edge `endLabel` values.
+- **Expanded showcase media gallery** (`plugin/paseo-plugin.json`): added `assets/slide-volcano.png` (`08`) and `assets/slide-uncertainty.png` (`09`) for 10 total media entries (9 slides + 15s promo video).
+
+### Fixed
+- **Non-compositional `bar` tap detail** (PR #38 review follow-up): suppressed misleading `"Share of absolute total"` sub-captions when bar values carry uncertainty, signed values, intensive/rate/score/physical units, unitless `[0, 1]` scores summing `> 1.05`, single bars, or zero totals (`isCompositionalBarLayout` + `formatBarSelectionDetail`). Shows exact intervals (`Interval: low to high (±error)` or `Interval: low to high`), `Value • Rank #k of N`, or `Share of total: X%` when truly compositional.
+
 ## `v0.3.2` — 2027-01-01
 
 *Docs and showcase media refresh only (no renderer, schema, or permission changes).*

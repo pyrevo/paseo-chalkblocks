@@ -1,4 +1,4 @@
-# Publishing `paseo-chalkblocks` (`v0.3.2`)
+# Publishing `paseo-chalkblocks` (`v0.4.0`)
 
 This guide covers pre-release verification, direct GitHub monorepo installation, optional npm publishing, and submission to the official [Paseo Plugin Registry](https://github.com/getpaseo/plugins).
 
@@ -28,15 +28,15 @@ Because the plugin lives in the `plugin/` subdirectory of this repository, users
 paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref main
 ```
 
-After tagging a release on `main` (e.g. `v0.3.2`), pin the tag:
+After tagging a release on `main` (e.g. `v0.4.0`), pin the tag:
 
 ```bash
-paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.3.2
+paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref v0.4.0
 ```
 
 ## 3. Optional npm Publish
 
-The `plugin/` package is ready to publish (`private` removed, `version: "0.3.2"`, `license: "MIT"`, `publishConfig.access: "public"`, `plugin/LICENSE` included).
+The `plugin/` package is ready to publish (`private` removed, `version: "0.4.0"`, `license: "MIT"`, `publishConfig.access: "public"`, `plugin/LICENSE` included).
 
 1. Check whether the unscoped name `paseo-chalkblocks` is available on npm; if taken, switch `name` in `plugin/package.json` (and sync `plugin/package-lock.json`) to a scoped name such as `@pyrevo/paseo-chalkblocks`.
 2. Publish from `plugin/`:
@@ -46,16 +46,15 @@ The `plugin/` package is ready to publish (`private` removed, `version: "0.3.2"`
 
 ## 4. Official Paseo Plugin Registry (`getpaseo/plugins`)
 
-Before opening a registry submission issue:
+`pyrevo/paseo-chalkblocks` is live on `paseo.sh`. Before submitting a release update:
 
-1. **English default media (done)**: 7 English 1920×1080 showcase slides (`slide-hero.png`, `slide-flow-chart.png`, `slide-heatmap.png`, `slide-explain.png`, `slide-interactive.png`, `slide-overview.png`, `slide-mobile.png`) and the 15-second promo video (`assets/paseo-chalkblocks-promo-15s.mp4`, mirrored in `docs/media/paseo-chalkblocks-promo-15s.mp4`) are bundled under `plugin/assets/`, listed in exact order inside `plugin/paseo-plugin.json` `"media"`, and included via `"assets/"` in `plugin/package.json` `"files"`. Raw `mobile-light-*.jpg` screenshots stay in `plugin/assets/` but are excluded from `"media"`. Any localized media belongs under `translations.<locale>.media`, never in default `media`.
+1. **English default media (done)**: 9 English 1920×1080 showcase slides (`slide-hero.png`, `slide-flow-chart.png`, `slide-heatmap.png`, `slide-explain.png`, `slide-interactive.png`, `slide-overview.png`, `slide-mobile.png`, `slide-volcano.png`, `slide-uncertainty.png`) and the 15-second promo video (`assets/paseo-chalkblocks-promo-15s.mp4`, mirrored in `docs/media/paseo-chalkblocks-promo-15s.mp4`) — 10 total media items — are bundled under `plugin/assets/`, listed in exact order inside `plugin/paseo-plugin.json` `"media"`, and included via `"assets/"` in `plugin/package.json` `"files"`. Raw `mobile-light-*.jpg` screenshots stay in `plugin/assets/` but are excluded from `"media"`. Any localized media belongs under `translations.<locale>.media`, never in default `media`.
 2. **Tag the release on `main`**:
    ```bash
-   git tag -a v0.3.2 -m "Release v0.3.2"
-   git push origin v0.3.2
+   git tag -a v0.4.0 -m "Release v0.4.0"
+   git push origin v0.4.0
    ```
-3. **Open a submission issue** in [`getpaseo/plugins`](https://github.com/getpaseo/plugins):
+3. **Open a version-update issue** in [`getpaseo/plugins`](https://github.com/getpaseo/plugins):
    - Issue title: `Paseo Chalkblocks`
-   - Source: `https://github.com/pyrevo/paseo-chalkblocks/tree/v0.3.2/plugin` (pinned to the release tag; or your published npm package name)
-   - Note any rename migration context for reviewers (replacing the previous listing when applicable).
-4. Once approved and merged, users can install the reviewed listing via `paseo plugin add pyrevo/paseo-chalkblocks`.
+   - Source: `https://github.com/pyrevo/paseo-chalkblocks/tree/v0.4.0/plugin` (pinned to the release tag; or your published npm package name)
+4. Once the pinned ref is updated and merged, users install the latest release via `paseo plugin add pyrevo/paseo-chalkblocks`.
