@@ -858,4 +858,26 @@ describe("README.md showcase and accuracy contract", () => {
       `Expected exactly one confidence band render block in ChartBlock.tsx, found ${bandKeyMatches.length}`,
     );
   });
+
+  it("colors right-edge endLabel values with the series color in MultiSeriesCoordinateView", () => {
+    const chartBlockSource = readFileSync(
+      resolve(PLUGIN_DIR, "client/components/ChartBlock.tsx"),
+      "utf8",
+    );
+    const endLabelMatch = chartBlockSource.match(
+      /top:\s*s\.endLabelY\s*-\s*8[\s\S]*?\{s\.endLabel\}/,
+    );
+    assert.ok(endLabelMatch, "Expected endLabel Text block anchored at s.endLabelY in ChartBlock.tsx");
+    const endLabelBlock = endLabelMatch[0];
+    assert.equal(
+      /color:\s*theme\.colors\.foreground\b/.test(endLabelBlock),
+      false,
+      "Expected endLabel to use series color instead of theme.colors.foreground",
+    );
+    assert.match(
+      endLabelBlock,
+      /(?:^|[,{\s])color\s*(?:,|\})/,
+      "Expected endLabel style object to pass shorthand series color",
+    );
+  });
 });

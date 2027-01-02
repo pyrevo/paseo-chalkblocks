@@ -21,9 +21,13 @@ interface ParsedColor {
   a: number;
 }
 
+export type ChromeAccentRole = "text" | "graphic";
+
+export const CATEGORICAL_PALETTE_SIZE = 6;
+
 // Layer 2: appearance-aware Okabe-Ito-inspired categorical data palettes (host-accent-independent).
 const DARK_DATA_PALETTE: Readonly<Record<Exclude<SeriesColor, "muted">, string>> = {
-  accent: "#56A8E8",
+  accent: "#56B4E9",
   warning: "#E69F00",
   success: "#2FB380",
   danger: "#E0635A",
@@ -35,6 +39,25 @@ const LIGHT_DATA_PALETTE: Readonly<Record<Exclude<SeriesColor, "muted">, string>
   success: "#008764",
   danger: "#C94A38",
 };
+
+// Layer 2: 6-series colorblind-safe categorical palettes (Okabe-Ito/Tol, CVD-checked).
+const DARK_CATEGORICAL_PALETTE: readonly string[] = [
+  "#56B4E9",
+  "#E69F00",
+  "#2FB380",
+  "#E0635A",
+  "#CC79A7",
+  "#EFE055",
+];
+
+const LIGHT_CATEGORICAL_PALETTE: readonly string[] = [
+  "#0072B2",
+  "#B05F00",
+  "#008764",
+  "#C94A38",
+  "#7E2F8E",
+  "#332288",
+];
 
 // Layer 2: symmetric 5-stop diverging & monotonic sequential RGB ramps for heatmaps.
 const DARK_DIVERGING_RAMP: readonly RgbStop[] = [
@@ -294,11 +317,151 @@ export function isLightTheme(theme: PluginTheme): boolean {
   );
 }
 
-// Layer 1: Native host UI chrome follows theme.colors.accent verbatim.
-export function resolveChromeAccent(theme: PluginTheme): VisualAccentPair {
-  return {
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const r1 = r / 255;
+  const g1 = g / 255;
+  const b1 = b / 255;
+  const max = Math.max(r1, g1, b1);
+  const min = Math.min(r1, g1, b1);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l * 100];
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r1) h = (g1 - b1) / d + (g1 < b1 ? 6 : 0);
+  else if (max === g1) h = (b1 - r1) / d + 2;
+  else h = (r1 - g1) / d + 4;
+  return [h * 60, s * 100, l * 100];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`;
+}
+
+function adjustLightnessForContrast(
+  h: number,
+  s: number,
+  startL: number,
+  targetL: number,
+  surfaceLum: number,
+  minRatio: number,
+): { hex: string; ratio: number; reached: boolean } {
+  const [endR, endG, endB] = hslToRgb(h, s, targetL);
+  const endHex = rgbToHex(endR, endG, endB);
+  const endRatio = contrastRatio(relativeLuminance({ r: endR, g: endG, b: endB }), surfaceLum);
+  if (endRatio < minRatio) {
+    return { hex: endHex, ratio: endRatio, reached: false };
+  }
+  let nearL = startL;
+  let farL = targetL;
+  let bestHex = endHex;
+  let bestRatio = endRatio;
+  for (let iter = 0; iter < 20; iter += 1) {
+    const midL = (nearL + farL) / 2;
+    const [mr, mg, mb] = hslToRgb(h, s, midL);
+    const ratio = contrastRatio(relativeLuminance({ r: mr, g: mg, b: mb }), surfaceLum);
+    if (ratio >= minRatio) {
+      bestHex = rgbToHex(mr, mg, mb);
+      bestRatio = ratio;
+      farL = midL;
+    } else {
+      nearL = midL;
+    }
+  }
+  return { hex: bestHex, ratio: bestRatio, reached: true };
+}
+
+function delinearizeChannel(linear: number): number {
+  const clamped = Math.min(1, Math.max(0, linear));
+  const srgb = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055;
+  return Math.round(srgb * 255);
+}
+
+function oklchToRgb(l: number, c: number, hDeg: number): [number, number, number] {
+  const rad = (hDeg * Math.PI) / 180;
+  const a = c * Math.cos(rad);
+  const b = c * Math.sin(rad);
+
+  const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = l - 0.0894841775 * a - 1.291485548 * b;
+
+  const l3 = l_ * l_ * l_;
+  const m3 = m_ * m_ * m_;
+  const s3 = s_ * s_ * s_;
+
+  const rLin = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
+  const gLin = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
+  const bLin = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3;
+
+  return [delinearizeChannel(rLin), delinearizeChannel(gLin), delinearizeChannel(bLin)];
+}
+
+function parseColorWithOklch(raw: string): ParsedColor | null {
+  const oklch = parseOklch(raw);
+  if (oklch) {
+    const [r, g, b] = oklchToRgb(oklch.l, oklch.c, oklch.h);
+    return { r, g, b, a: oklch.a };
+  }
+  return parseColor(raw);
+}
+
+// Layer 1: Native host UI chrome with role-based WCAG contrast guard (lightness-only, hue-preserving).
+export function resolveChromeAccent(
+  theme: PluginTheme,
+  role: ChromeAccentRole = "text",
+  surface: string = theme.colors.surface0,
+): VisualAccentPair {
+  const raw: VisualAccentPair = {
     accent: theme.colors.accent,
     accentForeground: theme.colors.accentForeground,
+  };
+  const accentParsed = parseColorWithOklch(theme.colors.accent);
+  const surfaceParsed = parseColorWithOklch(surface);
+  if (!accentParsed || accentParsed.a <= 0 || !surfaceParsed || surfaceParsed.a < 1) {
+    return raw;
+  }
+
+  // Composite translucent accents over the opaque surface so contrast matches rendered pixels.
+  const effectiveAccent =
+    accentParsed.a < 1
+      ? {
+          r: surfaceParsed.r * (1 - accentParsed.a) + accentParsed.r * accentParsed.a,
+          g: surfaceParsed.g * (1 - accentParsed.a) + accentParsed.g * accentParsed.a,
+          b: surfaceParsed.b * (1 - accentParsed.a) + accentParsed.b * accentParsed.a,
+        }
+      : { r: accentParsed.r, g: accentParsed.g, b: accentParsed.b };
+
+  const minRatio = role === "graphic" ? 3.0 : 4.5;
+  const surfaceLum = relativeLuminance(surfaceParsed);
+  const accentLum = relativeLuminance(effectiveAccent);
+  if (contrastRatio(accentLum, surfaceLum) >= minRatio) {
+    return raw;
+  }
+
+  const [h, s, l] = rgbToHsl(effectiveAccent.r, effectiveAccent.g, effectiveAccent.b);
+  const primaryTarget = surfaceLum > 0.45 ? 0 : 100;
+  const fallbackTarget = primaryTarget === 0 ? 100 : 0;
+
+  const primary = adjustLightnessForContrast(h, s, l, primaryTarget, surfaceLum, minRatio);
+  const chosen = primary.reached
+    ? primary
+    : (() => {
+        const secondary = adjustLightnessForContrast(h, s, l, fallbackTarget, surfaceLum, minRatio);
+        return secondary.ratio > primary.ratio ? secondary : primary;
+      })();
+
+  const adjustedFg = pickReadableTextColor(
+    chosen.hex,
+    chosen.hex,
+    1,
+    "#FFFFFF",
+    "#000000",
+    theme.colors.accentForeground,
+  );
+  return {
+    accent: chosen.hex,
+    accentForeground: adjustedFg,
   };
 }
 
@@ -309,6 +472,56 @@ export function resolveSeriesColor(color: SeriesColor, theme: PluginTheme): stri
   }
   const palette = isLightTheme(theme) ? LIGHT_DATA_PALETTE : DARK_DATA_PALETTE;
   return palette[color];
+}
+
+export function resolveCategoricalSeriesColor(slot: number, theme: PluginTheme): string {
+  const palette = isLightTheme(theme) ? LIGHT_CATEGORICAL_PALETTE : DARK_CATEGORICAL_PALETTE;
+  const safe = Number.isFinite(slot) ? Math.trunc(slot) : 0;
+  const idx = ((safe % CATEGORICAL_PALETTE_SIZE) + CATEGORICAL_PALETTE_SIZE) % CATEGORICAL_PALETTE_SIZE;
+  return palette[idx]!;
+}
+
+function hashSeriesName(name: string): number {
+  const normalized = name.trim().toLowerCase();
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+// Order-independent deterministic slot assignment for a fixed set of series names (duplicates share the same slot).
+export function assignStableSeriesPaletteSlots(names: readonly string[]): number[] {
+  const count = names.length;
+  if (count === 0) return [];
+  const uniqueMap = new Map<string, { normalized: string; hash: number }>();
+  for (const name of names) {
+    const normalized = name.trim().toLowerCase();
+    if (!uniqueMap.has(normalized)) {
+      uniqueMap.set(normalized, { normalized, hash: hashSeriesName(normalized) });
+    }
+  }
+  const uniqueEntries = [...uniqueMap.values()].sort((a, b) => {
+    if (a.hash !== b.hash) return a.hash - b.hash;
+    return a.normalized < b.normalized ? -1 : a.normalized > b.normalized ? 1 : 0;
+  });
+
+  const assigned = new Map<string, number>();
+  const used = new Set<number>();
+  for (const entry of uniqueEntries) {
+    let slot = entry.hash % CATEGORICAL_PALETTE_SIZE;
+    if (used.size < CATEGORICAL_PALETTE_SIZE) {
+      let probes = 0;
+      while (used.has(slot) && probes < CATEGORICAL_PALETTE_SIZE) {
+        slot = (slot + 1) % CATEGORICAL_PALETTE_SIZE;
+        probes += 1;
+      }
+      used.add(slot);
+    }
+    assigned.set(entry.normalized, slot);
+  }
+  return names.map((name) => assigned.get(name.trim().toLowerCase()) ?? 0);
 }
 
 // Layer 2: Host-accent-independent reference line color (neutral uses foregroundMuted).
@@ -326,7 +539,7 @@ export function resolveReferenceLineColor(
 export function resolveThresholdColor(tone: ThresholdTone, theme: PluginTheme): string {
   switch (tone) {
     case "accent":
-      return resolveChromeAccent(theme).accent;
+      return resolveChromeAccent(theme, "text").accent;
     case "success":
       return theme.colors.statusSuccess;
     case "warning":

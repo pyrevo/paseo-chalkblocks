@@ -321,7 +321,8 @@ function ParamSlider({
   const fontXs = clampFontSize(fontSm - 1);
   const step = resolveParamStep(param);
   const ratio = paramValueToRatio(value, param);
-  const accent = resolveChromeAccent(theme).accent;
+  const accentText = resolveChromeAccent(theme, "text", theme.colors.surface0).accent;
+  const accentGraphic = resolveChromeAccent(theme, "graphic", theme.colors.surface2).accent;
   const atMin = value <= param.min;
   const atMax = value >= param.max;
   const thumbLeft =
@@ -348,7 +349,7 @@ function ParamSlider({
         </Text>
         <Text
           style={{
-            color: accent,
+            color: accentText,
             fontSize: fontSm,
             fontWeight: "600",
             fontFamily: MONO_FONT,
@@ -421,7 +422,7 @@ function ParamSlider({
               style={{
                 width: `${Math.round(ratio * 1000) / 10}%`,
                 height: "100%",
-                backgroundColor: accent,
+                backgroundColor: accentGraphic,
               }}
             />
           </View>
@@ -436,7 +437,7 @@ function ParamSlider({
                 borderRadius: THUMB_SIZE / 2,
                 backgroundColor: theme.colors.surface0,
                 borderWidth: 2,
-                borderColor: accent,
+                borderColor: accentGraphic,
               }}
             />
           ) : null}
@@ -494,7 +495,8 @@ function InteractiveContent({
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
-  const accent = resolveChromeAccent(theme).accent;
+  const accentPresetText = resolveChromeAccent(theme, "text", theme.colors.surface2).accent;
+  const accentPresetBorder = resolveChromeAccent(theme, "graphic", theme.colors.surface2).accent;
 
   const hasNegativeBar = computed.bars.some((b) => b.isNegative);
   const isModified = spec.params.some(
@@ -624,13 +626,13 @@ function InteractiveContent({
                   paddingVertical: 5,
                   borderRadius: 999,
                   borderWidth: 1,
-                  borderColor: selected ? accent : theme.colors.border,
+                  borderColor: selected ? accentPresetBorder : theme.colors.border,
                   backgroundColor: selected ? theme.colors.surface2 : theme.colors.surface1,
                 }}
               >
                 <Text
                   style={{
-                    color: selected ? accent : theme.colors.foregroundMuted,
+                    color: selected ? accentPresetText : theme.colors.foregroundMuted,
                     fontSize: fontXs,
                     fontWeight: "600",
                   }}

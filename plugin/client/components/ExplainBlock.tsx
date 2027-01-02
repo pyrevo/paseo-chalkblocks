@@ -55,7 +55,8 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const fontBase = theme.fontSize?.base ?? 14;
-  const accent = resolveChromeAccent(theme).accent;
+  const accentText = resolveChromeAccent(theme, "text", theme.colors.surface0).accent;
+  const accentGraphic = resolveChromeAccent(theme, "graphic", theme.colors.surface2).accent;
   const fontCodeXs = clampFontSize((theme.fontSize?.code ?? 12) - 1);
   const flow = spec.flow;
   const verticalFlow = layout.compact;
@@ -81,7 +82,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
             borderRadius: 8,
             backgroundColor: highlighted ? theme.colors.surface2 : theme.colors.surface1,
             borderWidth: 1,
-            borderColor: highlighted ? accent : theme.colors.border,
+            borderColor: highlighted ? accentGraphic : theme.colors.border,
             alignItems: verticalFlow ? "flex-start" : "center",
           }}
         >
@@ -193,10 +194,10 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
               borderRadius: 6,
               backgroundColor: theme.colors.surface0,
               borderLeftWidth: 3,
-              borderLeftColor: accent,
+              borderLeftColor: resolveChromeAccent(theme, "graphic", theme.colors.surface0).accent,
             }}
           >
-            <Text style={{ color: accent, fontSize: fontXs, fontWeight: "600", marginBottom: 2 }}>
+            <Text style={{ color: accentText, fontSize: fontXs, fontWeight: "600", marginBottom: 2 }}>
               INTUITION
             </Text>
             <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>
@@ -249,7 +250,7 @@ export function ExplainBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                           >
                             <Text
                               style={{
-                                color: accent,
+                                color: accentText,
                                 fontFamily: resolveMathFontFamily(formattedSymbol),
                                 fontWeight: "600",
                               }}

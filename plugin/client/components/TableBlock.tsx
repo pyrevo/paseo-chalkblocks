@@ -86,7 +86,8 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const colWidth = layout.compact ? 110 : 140;
-  const accent = resolveChromeAccent(theme).accent;
+  const accentHeader = resolveChromeAccent(theme, "text", theme.colors.surface2).accent;
+  const accentDetail = resolveChromeAccent(theme, "text", theme.colors.surface0).accent;
   const selectedRow =
     selectedRowId !== null ? spec.rows[selectedRowId] : undefined;
 
@@ -160,7 +161,7 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                   >
                     <Text
                       style={{
-                        color: active ? accent : theme.colors.foreground,
+                        color: active ? accentHeader : theme.colors.foreground,
                         fontSize: fontSm,
                         fontWeight: "600",
                         textAlign: col.align ?? "left",
@@ -245,7 +246,7 @@ export function TableBlock({ input }: { input: PluginCodeBlockRenderInput }) {
               gap: 4,
             }}
           >
-            <Text style={{ color: accent, fontSize: fontSm, fontWeight: "600" }}>
+            <Text style={{ color: accentDetail, fontSize: fontSm, fontWeight: "600" }}>
               Row detail
             </Text>
             {spec.columns.map((col) => {
