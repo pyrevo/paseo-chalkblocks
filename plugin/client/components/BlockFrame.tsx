@@ -42,7 +42,7 @@ export function BlockFrame({
   const fontBase = theme.fontSize?.base ?? 14;
   const fontCode = clampFontSize(theme.fontSize?.code ?? 12);
   const pad = compact ? 10 : 14;
-  const accent = resolveChromeAccent(theme).accent;
+  const accent = resolveChromeAccent(theme, "text").accent;
 
   const isStreaming = !closed && phase === "streaming";
   const effectiveError =

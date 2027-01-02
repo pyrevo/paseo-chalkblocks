@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PluginTheme } from "@getpaseo/plugin";
 import {
+  CATEGORICAL_PALETTE_SIZE,
+  assignStableSeriesPaletteSlots,
   isLightTheme,
   pickReadableTextColor,
+  resolveCategoricalSeriesColor,
   resolveChromeAccent,
   resolveHeatmapCellStyle,
   resolveReferenceLineColor,
@@ -67,6 +70,66 @@ function rgbDistance(hexA: string, hexB: string): number {
   const [r1, g1, b1] = parseHexRgb(hexA);
   const [r2, g2, b2] = parseHexRgb(hexB);
   return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+}
+
+function delinearize(l: number): number {
+  const clamped = Math.min(1, Math.max(0, l));
+  return Math.round(
+    (clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055) * 255,
+  );
+}
+
+const VIENOT_MATRICES = {
+  deuteranopia: [
+    [0.29031, 0.70969, 0],
+    [0.29031, 0.70969, 0],
+    [-0.02197, 0.02197, 1],
+  ],
+  protanopia: [
+    [0.11238, 0.88762, 0],
+    [0.11238, 0.88762, 0],
+    [0.00401, -0.00401, 1],
+  ],
+  tritanopia: [
+    [1, 0.14461, -0.14461],
+    [0, 0.85924, 0.14076],
+    [0, 0.85924, 0.14076],
+  ],
+} as const;
+
+function simulateCvd(hex: string, m: readonly (readonly [number, number, number])[]): [number, number, number] {
+  const [r, g, b] = parseHexRgb(hex).map(linearize) as [number, number, number];
+  return [
+    delinearize(m[0]![0] * r + m[0]![1] * g + m[0]![2] * b),
+    delinearize(m[1]![0] * r + m[1]![1] * g + m[1]![2] * b),
+    delinearize(m[2]![0] * r + m[2]![1] * g + m[2]![2] * b),
+  ];
+}
+
+function redmeanDistance(a: [number, number, number], b: [number, number, number]): number {
+  const rbar = (a[0] + b[0]) / 2;
+  const dr = a[0] - b[0];
+  const dg = a[1] - b[1];
+  const db = a[2] - b[2];
+  return Math.sqrt((2 + rbar / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rbar) / 256) * db * db);
+}
+
+function hexHue(hex: string): number {
+  const [r, g, b] = parseHexRgb(hex).map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d === 0) return 0;
+  let h = 0;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return h * 60;
+}
+
+function hueDiff(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
 }
 
 describe("isLightTheme", () => {
@@ -143,6 +206,151 @@ describe("resolveChromeAccent and resolveThresholdColor", () => {
 
     const androidGreen = makeTheme({ accent: "#22c55e" }, "dark");
     assert.equal(resolveThresholdColor("accent", androidGreen), "#22c55e");
+  });
+
+  it("adjusts extreme low-contrast chromatic accents by role while preserving hue", () => {
+    // Normal chromatic & monochrome accents stay byte-identical
+    const catppuccin = makeTheme({ surface0: "#1e1e2e", accent: "#b4befe", accentForeground: "#11111b" }, "dark");
+    assert.deepEqual(resolveChromeAccent(catppuccin, "text"), {
+      accent: "#b4befe",
+      accentForeground: "#11111b",
+    });
+    assert.deepEqual(resolveChromeAccent(catppuccin, "graphic"), {
+      accent: "#b4befe",
+      accentForeground: "#11111b",
+    });
+
+    // Pale yellow on white: adjusted for both text (>=4.5:1) and graphic (>=3.0:1), hue preserved
+    const paleYellow = makeTheme({ surface0: "#ffffff", accent: "#fef08a", accentForeground: "#000000" }, "light");
+    const origYellowHue = hexHue("#fef08a");
+    const yText = resolveChromeAccent(paleYellow, "text");
+    const yGraphic = resolveChromeAccent(paleYellow, "graphic");
+    assert.ok(wcagContrast(yText.accent, "#ffffff") >= 4.5, `Expected yellow text >= 4.5, got ${wcagContrast(yText.accent, "#ffffff").toFixed(2)}`);
+    assert.ok(wcagContrast(yGraphic.accent, "#ffffff") >= 3.0, `Expected yellow graphic >= 3.0, got ${wcagContrast(yGraphic.accent, "#ffffff").toFixed(2)}`);
+    assert.ok(hueDiff(hexHue(yText.accent), origYellowHue) <= 2, `Hue drifted: ${hexHue(yText.accent)} vs ${origYellowHue}`);
+    assert.ok(hueDiff(hexHue(yGraphic.accent), origYellowHue) <= 2);
+    assert.ok(wcagContrast(yText.accent, yText.accentForeground) >= 4.5);
+
+    // Dark navy on near-black: adjusted for both roles, hue preserved
+    const darkNavy = makeTheme({ surface0: "#09090b", accent: "#1e3a8a", accentForeground: "#ffffff" }, "dark");
+    const origNavyHue = hexHue("#1e3a8a");
+    const nText = resolveChromeAccent(darkNavy, "text");
+    const nGraphic = resolveChromeAccent(darkNavy, "graphic");
+    assert.ok(wcagContrast(nText.accent, "#09090b") >= 4.5);
+    assert.ok(wcagContrast(nGraphic.accent, "#09090b") >= 3.0);
+    assert.ok(hueDiff(hexHue(nText.accent), origNavyHue) <= 2);
+    assert.ok(hueDiff(hexHue(nGraphic.accent), origNavyHue) <= 2);
+    assert.ok(wcagContrast(nText.accent, nText.accentForeground) >= 4.5);
+
+    // Mid-contrast accent (~3.6:1 on white): graphic passes through verbatim, text adjusts to >= 4.5:1
+    const midBlue = makeTheme({ surface0: "#ffffff", accent: "#3b82f6", accentForeground: "#ffffff" }, "light");
+    const midRatio = wcagContrast("#3b82f6", "#ffffff");
+    assert.ok(midRatio >= 3.0 && midRatio < 4.5, `Expected test fixture mid-contrast, got ${midRatio.toFixed(2)}`);
+    assert.equal(resolveChromeAccent(midBlue, "graphic").accent, "#3b82f6");
+    const midText = resolveChromeAccent(midBlue, "text");
+    assert.notEqual(midText.accent, "#3b82f6");
+    assert.ok(wcagContrast(midText.accent, "#ffffff") >= 4.5);
+    assert.ok(hueDiff(hexHue(midText.accent), hexHue("#3b82f6")) <= 2);
+
+    // Mid-gray surface (unreachable in one direction): returns safe higher-contrast color >= 4.5:1
+    const midGray = makeTheme({ surface0: "#767676", accent: "#777777", accentForeground: "#000000" }, "dark");
+    const mg = resolveChromeAccent(midGray, "text");
+    assert.ok(wcagContrast(mg.accent, "#767676") >= 4.5);
+
+    // Enclosing elevated surface (surface2) is honored independently of surface0
+    const darkZinc = makeTheme({ surface0: "#18181b", surface2: "#2c2c31", accent: "#1e3a8a", accentForeground: "#fff" }, "dark");
+    const onS2 = resolveChromeAccent(darkZinc, "text", darkZinc.colors.surface2);
+    assert.ok(wcagContrast(onS2.accent, "#2c2c31") >= 4.5, `Expected >= 4.5 on surface2, got ${wcagContrast(onS2.accent, "#2c2c31").toFixed(2)}`);
+
+    // OKLCH surface0 / accent and translucent rgba accent are evaluated properly
+    const oklchSkin = makeTheme({ surface0: "oklch(0.99 0.005 90)", accent: "#fef08a", accentForeground: "#000" }, "light");
+    const oklchAdj = resolveChromeAccent(oklchSkin, "text");
+    assert.notEqual(oklchAdj.accent, "#fef08a");
+
+    const translucentAccent = makeTheme({ surface0: "#000000", accent: "rgba(255,255,255,0.2)", accentForeground: "#000" }, "dark");
+    const trAdj = resolveChromeAccent(translucentAccent, "text");
+    assert.ok(wcagContrast(trAdj.accent, "#000000") >= 4.5);
+
+    // Semi-transparent surface bails out untouched
+    const semiSurface = makeTheme({ surface0: "rgba(0,0,0,0.5)", accent: "#111111", accentForeground: "#fff" }, "dark");
+    assert.equal(resolveChromeAccent(semiSurface, "text").accent, "#111111");
+
+    // Unparseable / transparent pass through untouched
+    const bad = makeTheme({ accent: "var(--accent)", accentForeground: "#fff" }, "dark");
+    assert.deepEqual(resolveChromeAccent(bad, "text"), { accent: "var(--accent)", accentForeground: "#fff" });
+    const transparent = makeTheme({ accent: "rgba(255,255,255,0)", accentForeground: "#000" }, "dark");
+    assert.deepEqual(resolveChromeAccent(transparent, "text"), { accent: "rgba(255,255,255,0)", accentForeground: "#000" });
+  });
+});
+
+describe("6-series Okabe-Ito categorical palette and stable slot assignment", () => {
+  it("provides 6 distinct, WCAG-verified, CVD-distinguishable colors on dark and light", () => {
+    const dark = makeTheme({ surface0: "#18181b" }, "dark");
+    const light = makeTheme({ surface0: "#ffffff" }, "light");
+
+    const darkColors = Array.from({ length: CATEGORICAL_PALETTE_SIZE }, (_, i) =>
+      resolveCategoricalSeriesColor(i, dark),
+    );
+    const lightColors = Array.from({ length: CATEGORICAL_PALETTE_SIZE }, (_, i) =>
+      resolveCategoricalSeriesColor(i, light),
+    );
+
+    assert.equal(new Set(darkColors).size, 6);
+    assert.equal(new Set(lightColors).size, 6);
+    // Wraps safely on negative/NaN/overflow slot indices
+    assert.equal(resolveCategoricalSeriesColor(-1, dark), darkColors[5]);
+    assert.equal(resolveCategoricalSeriesColor(Number.NaN, dark), darkColors[0]);
+    assert.equal(resolveCategoricalSeriesColor(6, dark), darkColors[0]);
+
+    for (const [label, colors, s0, s2] of [
+      ["dark", darkColors, "#18181b", "#2c2c31"],
+      ["light", lightColors, "#ffffff", "#e4e4e7"],
+    ] as const) {
+      for (const hex of colors) {
+        assert.ok(wcagContrast(hex, s0) >= 4.5, `${label} ${hex} surface0 contrast < 4.5`);
+        assert.ok(wcagContrast(hex, s2) >= 3.0, `${label} ${hex} surface2 contrast < 3.0`);
+      }
+      for (const [cvdName, matrix] of Object.entries(VIENOT_MATRICES)) {
+        let minDist = Infinity;
+        for (let i = 0; i < colors.length; i += 1) {
+          for (let j = i + 1; j < colors.length; j += 1) {
+            minDist = Math.min(
+              minDist,
+              redmeanDistance(simulateCvd(colors[i]!, matrix), simulateCvd(colors[j]!, matrix)),
+            );
+          }
+        }
+        assert.ok(minDist >= 45, `${label} ${cvdName} minDist ${minDist.toFixed(1)} < 45`);
+      }
+    }
+  });
+
+  it("assigns 6 distinct slots stably independent of series order", () => {
+    const names = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"];
+    const forward = assignStableSeriesPaletteSlots(names);
+    assert.equal(new Set(forward).size, 6);
+
+    const reversed = [...names].reverse();
+    const backward = assignStableSeriesPaletteSlots(reversed);
+    assert.equal(new Set(backward).size, 6);
+
+    for (let i = 0; i < names.length; i += 1) {
+      const revIdx = reversed.indexOf(names[i]!);
+      assert.equal(forward[i], backward[revIdx], `Slot for "${names[i]}" shifted on reorder`);
+    }
+
+    // Normalization parity & duplicate names share the same slot without shifting unrelated series
+    const normA = assignStableSeriesPaletteSlots(["  alpha ", "BETA"]);
+    const normB = assignStableSeriesPaletteSlots(["Alpha", "beta"]);
+    assert.deepEqual(normA, normB);
+
+    const withDup = assignStableSeriesPaletteSlots(["Alpha", "alpha", "  ALPHA  ", "Beta"]);
+    assert.equal(withDup[0], withDup[1]);
+    assert.equal(withDup[1], withDup[2]);
+    assert.notEqual(withDup[0], withDup[3]);
+
+    assert.deepEqual(assignStableSeriesPaletteSlots([]), []);
+    assert.equal(assignStableSeriesPaletteSlots(["a", "b", "c", "d", "e", "f", "g"]).length, 7);
   });
 });
 

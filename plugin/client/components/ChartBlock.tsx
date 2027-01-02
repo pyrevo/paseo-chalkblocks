@@ -12,10 +12,12 @@ import {
   normalizeAxis,
   parseChartBlock,
   resolveDeltaTone,
+  type ComputedSeries,
   type UncertaintyInterval,
 } from "../lib/chart-math.ts";
 import {
   isLightTheme,
+  resolveCategoricalSeriesColor,
   resolveHeatmapCellStyle,
   resolveReferenceLineColor,
   resolveSeriesColor,
@@ -23,6 +25,15 @@ import {
 } from "../lib/theme-colors.ts";
 import { BlockFrame } from "./BlockFrame.tsx";
 import { clampFontSize } from "./typography.ts";
+
+function resolvePlotSeriesColor(
+  series: ComputedSeries,
+  theme: PluginCodeBlockRenderInput["theme"],
+): string {
+  return series.explicitColor
+    ? resolveSeriesColor(series.explicitColor, theme)
+    : resolveCategoricalSeriesColor(series.paletteSlot, theme);
+}
 
 function resolveDeltaColor(
   delta: string,
@@ -666,7 +677,7 @@ function MultiSeriesCoordinateView({
                   width: 12,
                   height: 2,
                   borderRadius: 1,
-                  backgroundColor: resolveSeriesColor(s.color, theme),
+                  backgroundColor: resolvePlotSeriesColor(s, theme),
                 }}
               />
               <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>{s.name}</Text>
@@ -726,7 +737,7 @@ function MultiSeriesCoordinateView({
 
         {plot.series.map((s, sIdx) => {
           if (s.bandSlices.length === 0) return null;
-          const color = resolveSeriesColor(s.color, theme);
+          const color = resolvePlotSeriesColor(s, theme);
           return (
             <View
               key={`band-${sIdx}-${s.name}`}
@@ -802,7 +813,7 @@ function MultiSeriesCoordinateView({
         })}
 
         {plot.series.map((s, sIdx) => {
-          const color = resolveSeriesColor(s.color, theme);
+          const color = resolvePlotSeriesColor(s, theme);
           return (
             <View
               key={`series-${sIdx}-${s.name}`}

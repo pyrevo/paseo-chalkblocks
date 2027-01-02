@@ -60,7 +60,8 @@ export function TraceBlock({ input }: { input: PluginCodeBlockRenderInput }) {
   const fontXs = clampFontSize(fontSm - 1);
   const fontCode = clampFontSize(theme.fontSize?.code ?? 12);
   const stack = activeStep.stack;
-  const chromeAccent = resolveChromeAccent(theme);
+  const chromeAccent = resolveChromeAccent(theme, "text", theme.colors.surface2);
+  const chromeGraphic = resolveChromeAccent(theme, "graphic", theme.colors.surface2);
 
   return (
     <BlockFrame
@@ -182,7 +183,7 @@ export function TraceBlock({ input }: { input: PluginCodeBlockRenderInput }) {
                         paddingVertical: 2,
                         backgroundColor: isActive ? theme.colors.surface2 : "transparent",
                         borderLeftWidth: 3,
-                        borderLeftColor: isActive ? chromeAccent.accent : "transparent",
+                        borderLeftColor: isActive ? chromeGraphic.accent : "transparent",
                       }}
                     >
                       <Text

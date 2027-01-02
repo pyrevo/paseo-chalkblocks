@@ -13,7 +13,7 @@ function resolveBorderColor(
 ): string {
   switch (emphasis) {
     case "accent":
-      return resolveChromeAccent(theme).accent;
+      return resolveChromeAccent(theme, "graphic", theme.colors.surface2).accent;
     case "success":
       return theme.colors.statusSuccess;
     case "warning":

@@ -509,6 +509,30 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #39 — 6-Series Okabe-Ito Palette & Role-Based WCAG Host-Accent Guard (`v0.4.0` Cycle 3)
+
+- **Date**: 2027-01-02
+- **Issue**: [#39](https://github.com/pyrevo/paseo-chalkblocks/issues/39)
+- **Branch**: `feat/issue-39-a11y-okabe-ito-wcag-guard`
+
+### Decisions & Rationale
+
+1. **6-series colorblind-safe Okabe-Ito/Tol palette with order-independent slot assignment**  
+   *Why*: Previously multi-series charts without explicit `color` cycled through semantic tokens (`accent`, `warning`, `success`, `danger`, `muted`), making the fourth series look like an alarm. `assignStableSeriesPaletteSlots` deduplicates normalized names and hashes them (FNV-1a 32-bit, sorted with deterministic linear probing) so 6 unique series get 6 distinct colors that remain reorder-stable for a fixed set of names (without cycling through `muted` or host `status*` tokens; `DARK_DATA_PALETTE.accent` aligned from `#56A8E8` to `#56B4E9` to match slot 0). Single-series charts default to primary accent blue. Verified with Viénot 1999 deuteranopia/protanopia/tritanopia simulation (`minDist >= 45` on both dark and light) and WCAG contrast (`>= 4.5:1` on `surface0`, `>= 3.0:1` on `surface2`).
+2. **Role-based WCAG contrast guard on Layer-1 chromatic host accents (`resolveChromeAccent`)**  
+   *Why*: Extreme custom Paseo skins (e.g., pale yellow on white, dark navy on black) become unreadable when trusted verbatim. Splitting by role (`"text"` → `4.5:1`, `"graphic"` → `3.0:1`) and evaluating against the actual enclosing surface (`surface0`, `surface1`, or `surface2`, with `oklch` conversion and translucent alpha compositing) preserves the skin's hue via lightness-only HSL adjustment while leaving normal chromatic and monochrome accents byte-identical. On mid-gray surfaces where one direction cannot reach the threshold, the higher-contrast direction is selected automatically.
+3. **No version bump; `plugin/assets/slide-volcano.png` kept untracked**  
+   *Why*: Version remains `0.3.2` until Step 4 (`v0.4.0` release prep).
+
+### Adversarial Review Outcomes (Issue #39)
+
+- Added optional `surface` parameter to `resolveChromeAccent(theme, role, surface)` and passed actual enclosing `surface1`/`surface2` at all call sites in `FlowBlock`, `ExplainBlock`, `TableBlock`, `TraceBlock`, and `InteractiveBlock` (preset pill border uses `"graphic"`).
+- Added `oklchToRgb` and translucent `accent` alpha compositing (bailing out when `surface` alpha `< 1`) inside `resolveChromeAccent`.
+- Deduplicated normalized names inside `assignStableSeriesPaletteSlots` so duplicate names always share one slot without shifting unrelated series, and tightened docs on reorder-stability for fixed sets + `#56A8E8 → #56B4E9` alignment.
+- Moved `resolvePlotSeriesColor` below all imports in `ChartBlock.tsx`, kept single-series `spec.series` charts on primary accent blue when `s.color` is omitted, moved the 6-series slot test to its own `describe` block, tightened `midGray` contrast check to `>= 4.5`, and added tests for `surface2`, `oklch`, translucent `rgba`, and duplicate names.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

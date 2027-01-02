@@ -11,6 +11,7 @@ import {
   type SeriesColor,
 } from "../../shared/chart.ts";
 import { parseJsonBlock, type ParseResult } from "./parse.ts";
+import { assignStableSeriesPaletteSlots } from "./theme-colors.ts";
 
 export function parseChartBlock(raw: string): ParseResult<ChartSpec> {
   return parseJsonBlock(raw, ChartSpecSchema);
@@ -396,6 +397,8 @@ export interface MultiSeriesPoint {
 export interface ComputedSeries {
   name: string;
   color: SeriesColor;
+  explicitColor?: SeriesColor;
+  paletteSlot: number;
   points: MultiSeriesPoint[];
   segments: LineSegment[];
   bandSlices: ConfidenceBandSlice[];
@@ -945,9 +948,13 @@ export function computeMultiSeriesPlot(
   const innerHeight = Math.max(1, height - padding.top - padding.bottom);
   const xTicks = thinXTicks(rawXTicks, xMin, xMax, innerWidth);
 
+  const slots = assignStableSeriesPaletteSlots(normalizedSeries.map((s) => s.name));
+  const isSingleSeries = normalizedSeries.length === 1;
   const series: ComputedSeries[] = normalizedSeries.map((s, sIdx) => {
+    const explicitColor = isSingleSeries ? (s.color ?? ("accent" as const)) : s.color;
+    const paletteSlot = slots[sIdx] ?? (sIdx % 6);
     const color =
-      s.color ?? DEFAULT_SERIES_COLORS[sIdx % DEFAULT_SERIES_COLORS.length] ?? "accent";
+      explicitColor ?? DEFAULT_SERIES_COLORS[sIdx % DEFAULT_SERIES_COLORS.length] ?? "accent";
     const useBand = spec.type === "line" && (s.band ?? spec.band ?? true);
     const points: MultiSeriesPoint[] = s.data.map((pt, pIdx) => {
       const xValue = pt.x ?? pIdx;
@@ -1007,6 +1014,8 @@ export function computeMultiSeriesPlot(
     return {
       name: s.name,
       color,
+      ...(explicitColor !== undefined ? { explicitColor } : {}),
+      paletteSlot,
       points,
       segments,
       bandSlices,

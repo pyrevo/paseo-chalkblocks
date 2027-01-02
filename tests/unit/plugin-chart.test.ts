@@ -1465,3 +1465,60 @@ describe("error bars and confidence bands", () => {
     assert.ok(plot.yMin <= 0.61 && plot.yMax >= 0.94);
   });
 });
+
+describe("6-series categorical palette slot assignment", () => {
+  it("assigns 6 distinct order-independent palette slots when series colors are omitted while preserving explicit colors and single-series accent", () => {
+    const singleNamed = parseChartBlock(
+      JSON.stringify({
+        title: "Single named",
+        type: "line",
+        series: [{ name: "Latency", data: [{ x: 1, y: 10 }, { x: 2, y: 20 }] }],
+      }),
+    );
+    assert.equal(singleNamed.ok, true);
+    if (!singleNamed.ok) return;
+    assert.equal(computeMultiSeriesPlot(singleNamed.value, 360, 200).series[0]?.explicitColor, "accent");
+
+    const names = ["Model A", "Model B", "Model C", "Model D", "Model E", "Model F"];
+    const make6 = (ordered: string[]) =>
+      parseChartBlock(
+        JSON.stringify({
+          title: "6-series benchmark",
+          type: "line",
+          series: ordered.map((name, idx) => ({
+            name,
+            data: [
+              { x: 1, y: idx + 1 },
+              { x: 2, y: idx + 2 },
+            ],
+          })),
+        }),
+      );
+
+    const p1 = make6(names);
+    const p2 = make6([...names].reverse());
+    assert.equal(p1.ok, true);
+    assert.equal(p2.ok, true);
+    if (!p1.ok || !p2.ok) return;
+
+    const plot1 = computeMultiSeriesPlot(p1.value, 480, 230);
+    const plot2 = computeMultiSeriesPlot(p2.value, 480, 230);
+    assert.equal(new Set(plot1.series.map((s) => s.paletteSlot)).size, 6);
+    assert.ok(plot1.series.every((s) => s.explicitColor === undefined));
+    for (const s1 of plot1.series) {
+      const s2 = plot2.series.find((s) => s.name === s1.name);
+      assert.equal(s1.paletteSlot, s2?.paletteSlot, `Expected stable slot for "${s1.name}"`);
+    }
+
+    // Explicit series colors (e.g. volcano) stay preserved
+    const volcano = parseChartBlock(
+      readFileSync(resolve(import.meta.dirname, "../fixtures/volcano-chart.json"), "utf8"),
+    );
+    assert.equal(volcano.ok, true);
+    if (!volcano.ok) return;
+    const vPlot = computeMultiSeriesPlot(volcano.value, 480, 230);
+    assert.equal(vPlot.series[0]?.explicitColor, "danger");
+    assert.equal(vPlot.series[1]?.explicitColor, "accent");
+    assert.equal(vPlot.series[2]?.explicitColor, "muted");
+  });
+});
