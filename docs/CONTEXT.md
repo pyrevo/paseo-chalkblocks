@@ -483,6 +483,32 @@ After Cycle 1, the user rightly questioned installing multiple unsandboxed third
 
 ---
 
+## Issue #37 — Error Bars & Confidence Bands (`v0.4.0` Cycle 2)
+
+- **Date**: 2027-01-02
+- **Issue**: [#37](https://github.com/pyrevo/paseo-chalkblocks/issues/37)
+- **Branch**: `feat/issue-37-error-bars-ci-bands`
+
+### Decisions & Rationale
+
+1. **Symmetric `error` and paired asymmetric `ciLow`/`ciHigh` on `bar`, `line`, and `scatter`**  
+   *Why*: Supports both SD/SEM (`±error`) and bootstrap/quantile confidence intervals (`[ciLow, ciHigh]`) with strict mutual-exclusion and finite-bound validation while keeping `metric` and `histogram` explicitly rejected and all legacy payloads byte-identical.
+2. **Shaded confidence bands default on `line`, with optional `band: false` for discrete whiskers**  
+   *Why*: Lets users compare smooth ribbons against discrete vertical error bars side by side on the exact same dataset (per maintainer request) and gives authors a clean per-chart or per-series override. Isolated `line` points and `scatter` points always draw vertical whiskers with caps; `bar` draws horizontal whiskers scaled across `max(|value|, |low|, |high|)`.
+3. **Pure React Native interpolated band slices (`computeConfidenceBandSlices`)**  
+   *Why*: Zero SVG / zero dependencies across desktop, web, iOS, and Android. Handles reversed X order, gaps without uncertainty, and caps slices per segment (`maxSlicesPerSegment = 80`) with `+0.5` overlap clamped to `rightPt.px` so there are zero subpixel seams or overshoot.
+4. **No version bump; `plugin/assets/slide-volcano.png` kept untracked**  
+   *Why*: Version remains `0.3.2` and showcase slide updates stay deferred until `v0.4.0` release prep (Step 4).
+
+### Adversarial Review Outcomes (Issue #37)
+
+- Removed a duplicate confidence-band JSX render block in `ChartBlock.tsx` (which caused duplicate React keys, double opacity, and painted over lines/dots/labels), guarded by a contract test asserting exactly one `band-${sIdx}` render block.
+- Moved `opacity: 0.18` from individual band slice `<View>`s to the parent band wrapper with `needsOffscreenAlphaCompositing` to eliminate darker vertical striping at `+0.5px` slice seams.
+- Added `lowClipped` on `ComputedBar` to suppress misleading `0%` left end caps when a bar's uncertainty interval crosses zero (with a subtle footer note), aligned bar width and whisker precision (`0.1%`, no `2%` floor when `hasUncertainty`), and rendered a single cap for zero-error points.
+- Enforced symmetric `error` span overflow checks in `validateUncertaintyFields`, tracked `start.index`/`end.index` in `coveredIndices`, removed redundant `drawWidth`, clarified `band` is `line`-only in `prompt.ts`, and added targeted regression tests.
+
+---
+
 ## Domain Glossary
 
 - **Catalog**: The versioned JSON dataset (`presets/paseo-chalkblocks-catalog.json`) listing visual capabilities, candidate Paseo plugins, conflict rules, and curated profiles.

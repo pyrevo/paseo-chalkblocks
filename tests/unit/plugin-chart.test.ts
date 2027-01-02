@@ -4,14 +4,17 @@ import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
   computeBarLayout,
+  computeConfidenceBandSlices,
   computeDashOffsets,
   computeHeatmapLayout,
   computeMultiSeriesPlot,
   computeNiceTicks,
   computeScatterPoints,
   formatNumber,
+  formatUncertainty,
   parseChartBlock,
   resolveDeltaTone,
+  resolveUncertaintyBounds,
 } from "../../plugin/client/lib/chart-math.ts";
 
 describe("parseChartBlock", () => {
@@ -1135,5 +1138,330 @@ describe("reference lines, scatter annotations, and volcano preset", () => {
         );
       }
     }
+  });
+});
+
+describe("error bars and confidence bands", () => {
+  it("validates symmetric error and paired asymmetric ciLow/ciHigh while rejecting invalid combinations", () => {
+    const validErr = parseChartBlock(
+      JSON.stringify({
+        title: "Bar ± SE",
+        type: "bar",
+        data: [
+          { label: "A", value: 10, error: 1.5 },
+          { label: "B", value: 12, error: 0 },
+        ],
+      }),
+    );
+    assert.equal(validErr.ok, true);
+
+    const validCI = parseChartBlock(
+      JSON.stringify({
+        title: "Line 95% CI",
+        type: "line",
+        band: true,
+        series: [
+          {
+            name: "Model",
+            band: false,
+            data: [
+              { x: 1, y: 0.7, ciLow: 0.62, ciHigh: 0.78 },
+              { x: 2, y: 0.85, ciLow: 0.8, ciHigh: 0.9 },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.equal(validCI.ok, true);
+
+    const validScatter = parseChartBlock(
+      JSON.stringify({
+        title: "Scatter CI",
+        type: "scatter",
+        series: [{ name: "S", data: [{ x: 1, y: 5, error: 0.8 }] }],
+      }),
+    );
+    assert.equal(validScatter.ok, true);
+
+    // Reject mixing error with ciLow/ciHigh
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({
+          title: "Mix",
+          type: "bar",
+          data: [{ label: "A", value: 10, error: 1, ciLow: 9, ciHigh: 11 }],
+        }),
+      ).ok,
+      false,
+    );
+    // Reject unpaired ciLow / ciHigh
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Unpaired", type: "bar", data: [{ label: "A", value: 10, ciLow: 9 }] }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Unpaired", type: "bar", data: [{ label: "A", value: 10, ciHigh: 11 }] }),
+      ).ok,
+      false,
+    );
+    // Reject inverted bounds (ciLow > value or ciHigh < value)
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({
+          title: "Bad low",
+          type: "bar",
+          data: [{ label: "A", value: 10, ciLow: 11, ciHigh: 12 }],
+        }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({
+          title: "Bad high",
+          type: "bar",
+          data: [{ label: "A", value: 10, ciLow: 8, ciHigh: 9 }],
+        }),
+      ).ok,
+      false,
+    );
+    // Reject negative error and overflowing bounds
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Neg err", type: "bar", data: [{ label: "A", value: 10, error: -1 }] }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock('{"title":"Overflow","type":"bar","data":[{"label":"A","value":1e308,"error":1e308}]}').ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock('{"title":"Span overflow","type":"bar","data":[{"label":"A","value":0,"ciLow":-1e308,"ciHigh":1e308}]}').ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock('{"title":"Err span overflow","type":"bar","data":[{"label":"A","value":0,"error":1e308}]}').ok,
+      false,
+    );
+    // Reject uncertainty on metric/histogram/heatmap and band flag on non-line charts
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Heatmap err", type: "heatmap", matrix: { rows: ["R"], cols: ["C"], values: [[1]] }, band: true }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Series band on scatter", type: "scatter", series: [{ name: "S", band: true, data: [{ x: 1, y: 2 }] }] }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Metric err", type: "metric", data: [{ label: "AUC", value: 0.9, error: 0.02 }] }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Hist err", type: "histogram", data: [{ label: "b1", value: 5, error: 1 }] }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Scatter band", type: "scatter", band: true, data: [{ label: "p", x: 1, value: 2 }] }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseChartBlock(
+        JSON.stringify({ title: "Bar band", type: "bar", band: false, data: [{ label: "p", value: 2 }] }),
+      ).ok,
+      false,
+    );
+  });
+
+  it("scales bar layout across uncertainty extremes without altering legacy bars", () => {
+    const legacy = parseChartBlock(
+      JSON.stringify({
+        title: "Legacy",
+        type: "bar",
+        data: [
+          { label: "A", value: 5 },
+          { label: "B", value: 10 },
+        ],
+      }),
+    );
+    assert.equal(legacy.ok, true);
+    if (!legacy.ok) return;
+    const legacyLayout = computeBarLayout(legacy.value);
+    assert.equal(legacyLayout.hasUncertainty, false);
+    assert.equal(legacyLayout.bars[0]?.ratio, 0.5);
+    assert.equal(legacyLayout.bars[1]?.ratio, 1);
+
+    const withErr = parseChartBlock(
+      JSON.stringify({
+        title: "With err",
+        type: "bar",
+        data: [
+          { label: "Pos", value: 10, error: 10 },
+          { label: "Neg", value: -10, ciLow: -15, ciHigh: -5 },
+          { label: "ZeroErr", value: 4, error: 0 },
+        ],
+      }),
+    );
+    assert.equal(withErr.ok, true);
+    if (!withErr.ok) return;
+    const layout = computeBarLayout(withErr.value);
+    assert.equal(layout.hasUncertainty, true);
+    // scaleMax = max(|10|, |20|, |-15|, |-5|, |4|) = 20
+    assert.equal(layout.bars[0]?.ratio, 0.5);
+    assert.equal(layout.bars[0]?.lowRatio, 0);
+    assert.equal(layout.bars[0]?.highRatio, 1);
+    assert.equal(layout.bars[1]?.lowRatio, 5 / 20);
+    assert.equal(layout.bars[1]?.highRatio, 15 / 20);
+    assert.equal(layout.bars[2]?.lowRatio, 4 / 20);
+    assert.equal(layout.bars[2]?.highRatio, 4 / 20);
+    assert.equal(layout.bars[2]?.lowClipped, false);
+
+    // Crossing-zero uncertainty sets lowClipped so BarView suppresses misleading 0% end cap
+    const crossZero = parseChartBlock(
+      JSON.stringify({
+        title: "Cross zero",
+        type: "bar",
+        data: [
+          { label: "PosCross", value: 10, ciLow: -5, ciHigh: 20 },
+          { label: "ZeroVal", value: 0, error: 4 },
+          { label: "NegCross", value: -10, ciLow: -20, ciHigh: 5 },
+        ],
+      }),
+    );
+    assert.equal(crossZero.ok, true);
+    if (!crossZero.ok) return;
+    const crossLayout = computeBarLayout(crossZero.value);
+    assert.equal(crossLayout.bars[0]?.lowClipped, true);
+    assert.equal(crossLayout.bars[1]?.lowClipped, true);
+    assert.equal(crossLayout.bars[2]?.lowClipped, true);
+
+    const sym = resolveUncertaintyBounds(10, 2);
+    assert.ok(sym);
+    assert.equal(formatUncertainty(sym, "ms"), "±2 ms");
+    const asym = resolveUncertaintyBounds(0.8, undefined, 0.72, 0.89);
+    assert.ok(asym);
+    assert.equal(formatUncertainty(asym, "%"), "[0.72%, 0.89%]");
+  });
+
+  it("expands Y-domain for uncertainty, toggles band vs whiskers on line, and handles reversed X & gaps", () => {
+    const baseSpec = {
+      title: "CI test",
+      type: "line" as const,
+      series: [
+        {
+          name: "Curve",
+          data: [
+            { x: 1, y: 10, error: 5 },
+            { x: 2, y: 12, error: 6 },
+            { x: 3, y: 11 }, // gap breaks band
+            { x: 4, y: 14, ciLow: 10, ciHigh: 22 }, // isolated point -> whisker
+          ],
+        },
+      ],
+    };
+
+    const bandParsed = parseChartBlock(JSON.stringify(baseSpec));
+    assert.equal(bandParsed.ok, true);
+    if (!bandParsed.ok) return;
+    const bandPlot = computeMultiSeriesPlot(bandParsed.value, 360, 200);
+    assert.ok(bandPlot.yMin <= 5, `Expected yMin <= 5, got ${bandPlot.yMin}`);
+    assert.ok(bandPlot.yMax >= 22, `Expected yMax >= 22, got ${bandPlot.yMax}`);
+    assert.ok((bandPlot.series[0]?.bandSlices.length ?? 0) > 0, "Expected shaded band slices by default on line");
+    assert.equal(bandPlot.series[0]?.points[0]?.showWhisker, false);
+    assert.equal(bandPlot.series[0]?.points[1]?.showWhisker, false);
+    assert.equal(bandPlot.series[0]?.points[2]?.showWhisker, undefined);
+    assert.equal(bandPlot.series[0]?.points[3]?.showWhisker, true, "Isolated point after gap should show whisker");
+
+    const whiskerParsed = parseChartBlock(JSON.stringify({ ...baseSpec, band: false }));
+    assert.equal(whiskerParsed.ok, true);
+    if (!whiskerParsed.ok) return;
+    const whiskerPlot = computeMultiSeriesPlot(whiskerParsed.value, 360, 200);
+    assert.equal(whiskerPlot.series[0]?.bandSlices.length, 0);
+    assert.equal(whiskerPlot.series[0]?.points[0]?.showWhisker, true);
+    assert.equal(whiskerPlot.series[0]?.points[1]?.showWhisker, true);
+    assert.equal(whiskerPlot.series[0]?.points[3]?.showWhisker, true);
+
+    // Reversed X ordering and slice cap
+    const reversed = computeConfidenceBandSlices(
+      [
+        { index: 0, label: "b", xValue: 2, yValue: 10, px: 200, py: 50, lowPy: 70, highPy: 30 },
+        { index: 1, label: "a", xValue: 1, yValue: 10, px: 50, py: 50, lowPy: 80, highPy: 20 },
+      ],
+      3,
+      20,
+    );
+    assert.ok(reversed.slices.length > 0 && reversed.slices.length <= 20);
+    for (const s of reversed.slices) {
+      assert.ok(s.left >= 50 && s.left + s.width <= 200 + 1e-6);
+      assert.ok(s.height >= 1 && Number.isFinite(s.top));
+    }
+
+    // Duplicate X (segWidth === 0) skipped cleanly and coveredIndices uses pt.index
+    const dupX = computeConfidenceBandSlices([
+      { index: 10, label: "a", xValue: 1, yValue: 5, px: 50, py: 50, lowPy: 60, highPy: 40 },
+      { index: 11, label: "b", xValue: 1, yValue: 6, px: 50, py: 40, lowPy: 50, highPy: 30 },
+      { index: 12, label: "c", xValue: 2, yValue: 7, px: 120, py: 30, lowPy: 40, highPy: 20 },
+    ]);
+    assert.ok(dupX.slices.length > 0);
+    assert.equal(dupX.coveredIndices.has(10), false);
+    assert.equal(dupX.coveredIndices.has(11), true);
+    assert.equal(dupX.coveredIndices.has(12), true);
+
+    // Single-series data mode on line respects band: false
+    const singleLine = parseChartBlock(
+      JSON.stringify({
+        title: "Single line",
+        type: "line",
+        band: false,
+        data: [
+          { label: "t1", x: 1, value: 10, error: 2 },
+          { label: "t2", x: 2, value: 14, error: 3 },
+        ],
+      }),
+    );
+    assert.equal(singleLine.ok, true);
+    if (!singleLine.ok) return;
+    const singlePlot = computeMultiSeriesPlot(singleLine.value, 320, 180);
+    assert.equal(singlePlot.series[0]?.bandSlices.length, 0);
+    assert.equal(singlePlot.series[0]?.points[0]?.showWhisker, true);
+
+    // Extreme non-finite safety
+    assert.deepEqual(computeConfidenceBandSlices([]), { slices: [], coveredIndices: new Set() });
+    assert.deepEqual(
+      computeConfidenceBandSlices(
+        [
+          { index: 0, label: "a", xValue: 0, yValue: 0, px: Number.NaN, py: 0, lowPy: 0, highPy: 10 },
+          { index: 1, label: "b", xValue: 1, yValue: 0, px: 100, py: 0, lowPy: 0, highPy: 10 },
+        ],
+      ).slices,
+      [],
+    );
+  });
+
+  it("parses and lays out the canonical confidence-band-chart.json fixture cleanly", () => {
+    const fixturePath = resolve(import.meta.dirname, "../fixtures/confidence-band-chart.json");
+    const parsed = parseChartBlock(readFileSync(fixturePath, "utf8"));
+    assert.equal(parsed.ok, true, parsed.ok ? undefined : parsed.error);
+    if (!parsed.ok) return;
+
+    const plot = computeMultiSeriesPlot(parsed.value, 480, 230);
+    assert.equal(plot.series.length, 2);
+    assert.ok((plot.series[0]?.bandSlices.length ?? 0) > 10);
+    assert.ok((plot.series[1]?.bandSlices.length ?? 0) > 10);
+    assert.equal(plot.referenceLines.length, 1);
+    assert.ok(plot.yMin <= 0.61 && plot.yMax >= 0.94);
   });
 });

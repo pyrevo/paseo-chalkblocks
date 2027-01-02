@@ -44,6 +44,59 @@ export function resolveDeltaTone(delta: string, explicitTone?: DeltaTone): Delta
   return "neutral";
 }
 
+export interface UncertaintyInterval {
+  low: number;
+  high: number;
+  symmetricError?: number;
+}
+
+export interface ConfidenceBandSlice {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export function resolveUncertaintyBounds(
+  value: number,
+  error?: number,
+  ciLow?: number,
+  ciHigh?: number,
+): UncertaintyInterval | undefined {
+  if (!Number.isFinite(value)) return undefined;
+  if (error !== undefined && Number.isFinite(error) && error >= 0) {
+    const low = value - error;
+    const high = value + error;
+    if (Number.isFinite(low) && Number.isFinite(high)) {
+      return { low, high, symmetricError: error };
+    }
+    return undefined;
+  }
+  if (
+    ciLow !== undefined &&
+    ciHigh !== undefined &&
+    Number.isFinite(ciLow) &&
+    Number.isFinite(ciHigh) &&
+    ciLow <= value &&
+    ciHigh >= value
+  ) {
+    return { low: ciLow, high: ciHigh };
+  }
+  return undefined;
+}
+
+export function formatUncertainty(interval: UncertaintyInterval, unit?: string): string {
+  if (interval.symmetricError !== undefined) {
+    return `±${formatNumber(interval.symmetricError, unit)}`;
+  }
+  return `[${formatNumber(interval.low, unit)}, ${formatNumber(interval.high, unit)}]`;
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
 export interface ComputedBar {
   index: number;
   label: string;
@@ -55,34 +108,68 @@ export interface ComputedBar {
   delta?: string;
   deltaTone?: DeltaTone;
   unit?: string;
+  uncertainty?: UncertaintyInterval;
+  lowRatio?: number;
+  highRatio?: number;
+  lowClipped?: boolean;
 }
 
 export interface BarLayout {
   min: number;
   max: number;
   total: number;
+  hasUncertainty: boolean;
   bars: ComputedBar[];
 }
 
 export function computeBarLayout(spec: ChartSpec): BarLayout {
   const data = spec.data ?? [];
   if (data.length === 0) {
-    return { min: 0, max: 0, total: 0, bars: [] };
+    return { min: 0, max: 0, total: 0, hasUncertainty: false, bars: [] };
   }
 
   const values = data.map((datum) => datum.value);
+  const intervals = data.map((datum) =>
+    resolveUncertaintyBounds(datum.value, datum.error, datum.ciLow, datum.ciHigh),
+  );
+  const hasUncertainty = intervals.some((u) => u !== undefined);
+
   const min = Math.min(...values);
   const max = Math.max(...values);
   const absValues = values.map((v) => Math.abs(v));
   const absMax = Math.max(...absValues, 0);
+  let scaleMax = absMax;
+  for (const interval of intervals) {
+    if (!interval) continue;
+    scaleMax = Math.max(scaleMax, Math.abs(interval.low), Math.abs(interval.high));
+  }
   const total = values.reduce((acc, v) => acc + v, 0);
   const scaledAbsSum =
     absMax === 0 ? 0 : absValues.reduce((acc, v) => acc + v / absMax, 0);
 
   const bars: ComputedBar[] = data.map((datum, index) => {
-    const ratio = absMax === 0 ? 0 : Math.abs(datum.value) / absMax;
+    const ratio = scaleMax === 0 ? 0 : clamp01(Math.abs(datum.value) / scaleMax);
     const sharePercent =
-      absMax === 0 || scaledAbsSum === 0 ? 0 : Math.round((ratio / scaledAbsSum) * 100);
+      absMax === 0 || scaledAbsSum === 0 ? 0 : Math.round((Math.abs(datum.value) / absMax / scaledAbsSum) * 100);
+    const uncertainty = intervals[index];
+    let lowRatio: number | undefined;
+    let highRatio: number | undefined;
+    let lowClipped: boolean | undefined;
+    if (uncertainty !== undefined && scaleMax > 0) {
+      if (datum.value < 0) {
+        lowClipped = uncertainty.high > 0;
+        lowRatio = clamp01(Math.max(0, -uncertainty.high) / scaleMax);
+        highRatio = clamp01(Math.max(0, -uncertainty.low) / scaleMax);
+      } else {
+        lowClipped = uncertainty.low < 0;
+        lowRatio = clamp01(Math.max(0, uncertainty.low) / scaleMax);
+        highRatio = clamp01(Math.max(0, uncertainty.high) / scaleMax);
+      }
+    } else if (uncertainty !== undefined) {
+      lowRatio = 0;
+      highRatio = 0;
+      lowClipped = false;
+    }
     return {
       index,
       label: datum.label,
@@ -94,10 +181,11 @@ export function computeBarLayout(spec: ChartSpec): BarLayout {
       ...(datum.delta !== undefined ? { delta: datum.delta } : {}),
       ...(datum.deltaTone !== undefined ? { deltaTone: datum.deltaTone } : {}),
       ...(datum.unit !== undefined ? { unit: datum.unit } : {}),
+      ...(uncertainty !== undefined ? { uncertainty, lowRatio, highRatio, lowClipped } : {}),
     };
   });
 
-  return { min, max, total, bars };
+  return { min, max, total, hasUncertainty, bars };
 }
 
 export interface ScatterPoint {
@@ -299,6 +387,10 @@ export interface MultiSeriesPoint {
   yValue: number;
   px: number;
   py: number;
+  uncertainty?: UncertaintyInterval;
+  lowPy?: number;
+  highPy?: number;
+  showWhisker?: boolean;
 }
 
 export interface ComputedSeries {
@@ -306,9 +398,81 @@ export interface ComputedSeries {
   color: SeriesColor;
   points: MultiSeriesPoint[];
   segments: LineSegment[];
+  bandSlices: ConfidenceBandSlice[];
   endPoint: MultiSeriesPoint | undefined;
   endLabel: string;
   endLabelY: number;
+}
+
+export function computeConfidenceBandSlices(
+  points: readonly MultiSeriesPoint[],
+  stepPx = 3,
+  maxSlicesPerSegment = 80,
+): { slices: ConfidenceBandSlice[]; coveredIndices: Set<number> } {
+  const slices: ConfidenceBandSlice[] = [];
+  const coveredIndices = new Set<number>();
+  if (
+    points.length < 2 ||
+    !Number.isFinite(stepPx) ||
+    stepPx <= 0 ||
+    !Number.isFinite(maxSlicesPerSegment) ||
+    maxSlicesPerSegment < 1
+  ) {
+    return { slices, coveredIndices };
+  }
+  const safeMaxSlices = Math.max(1, Math.trunc(maxSlicesPerSegment));
+
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const start = points[i];
+    const end = points[i + 1];
+    if (
+      !start ||
+      !end ||
+      start.lowPy === undefined ||
+      start.highPy === undefined ||
+      end.lowPy === undefined ||
+      end.highPy === undefined ||
+      !Number.isFinite(start.px) ||
+      !Number.isFinite(end.px) ||
+      !Number.isFinite(start.lowPy) ||
+      !Number.isFinite(start.highPy) ||
+      !Number.isFinite(end.lowPy) ||
+      !Number.isFinite(end.highPy)
+    ) {
+      continue;
+    }
+
+    const leftPt = start.px <= end.px ? start : end;
+    const rightPt = start.px <= end.px ? end : start;
+    const segWidth = rightPt.px - leftPt.px;
+    if (segWidth <= 0) continue;
+
+    coveredIndices.add(start.index);
+    coveredIndices.add(end.index);
+
+    const sliceWidth = Math.max(stepPx, segWidth / safeMaxSlices);
+    for (
+      let x = leftPt.px, count = 0;
+      x < rightPt.px && count < safeMaxSlices;
+      x += sliceWidth, count += 1
+    ) {
+      const drawWidth = Math.min(sliceWidth + 0.5, rightPt.px - x);
+      if (drawWidth <= 0) break;
+      const midX = x + Math.min(sliceWidth, rightPt.px - x) * 0.5;
+      const t = Math.min(1, Math.max(0, (midX - leftPt.px) / segWidth));
+      const topPy = (leftPt.highPy ?? 0) + ((rightPt.highPy ?? 0) - (leftPt.highPy ?? 0)) * t;
+      const botPy = (leftPt.lowPy ?? 0) + ((rightPt.lowPy ?? 0) - (leftPt.lowPy ?? 0)) * t;
+      if (!Number.isFinite(topPy) || !Number.isFinite(botPy)) continue;
+      slices.push({
+        left: x,
+        top: Math.min(topPy, botPy),
+        width: drawWidth,
+        height: Math.max(1, Math.abs(botPy - topPy)),
+      });
+    }
+  }
+
+  return { slices, coveredIndices };
 }
 
 export interface DashSegment {
@@ -694,11 +858,15 @@ export function computeMultiSeriesPlot(
           {
             name: spec.yLabel ?? spec.title,
             color: "accent" as const,
+            band: spec.band,
             data: (spec.data ?? []).map((datum) => ({
               label: datum.label,
               value: datum.value,
               x: datum.x,
               y: datum.y,
+              ...(datum.error !== undefined ? { error: datum.error } : {}),
+              ...(datum.ciLow !== undefined ? { ciLow: datum.ciLow } : {}),
+              ...(datum.ciHigh !== undefined ? { ciHigh: datum.ciHigh } : {}),
             })),
           },
         ];
@@ -710,6 +878,10 @@ export function computeMultiSeriesPlot(
     for (const [idx, pt] of s.data.entries()) {
       allX.push(pt.x ?? idx);
       allY.push(pt.value);
+      const u = resolveUncertaintyBounds(pt.value, pt.error, pt.ciLow, pt.ciHigh);
+      if (u) {
+        allY.push(u.low, u.high);
+      }
     }
   }
 
@@ -776,11 +948,19 @@ export function computeMultiSeriesPlot(
   const series: ComputedSeries[] = normalizedSeries.map((s, sIdx) => {
     const color =
       s.color ?? DEFAULT_SERIES_COLORS[sIdx % DEFAULT_SERIES_COLORS.length] ?? "accent";
+    const useBand = spec.type === "line" && (s.band ?? spec.band ?? true);
     const points: MultiSeriesPoint[] = s.data.map((pt, pIdx) => {
       const xValue = pt.x ?? pIdx;
       const yValue = pt.value;
       const xNorm = normalizeAxis(xValue, xMin, xMax);
       const yNorm = normalizeAxis(yValue, yMin, yMax);
+      const uncertainty = resolveUncertaintyBounds(pt.value, pt.error, pt.ciLow, pt.ciHigh);
+      const lowPy = uncertainty
+        ? padding.top + (1 - normalizeAxis(uncertainty.low, yMin, yMax)) * innerHeight
+        : undefined;
+      const highPy = uncertainty
+        ? padding.top + (1 - normalizeAxis(uncertainty.high, yMin, yMax)) * innerHeight
+        : undefined;
       return {
         index: pIdx,
         label: pt.label ?? formatNumber(xValue),
@@ -788,8 +968,19 @@ export function computeMultiSeriesPlot(
         yValue,
         px: padding.left + xNorm * innerWidth,
         py: padding.top + (1 - yNorm) * innerHeight,
+        ...(uncertainty !== undefined ? { uncertainty, lowPy, highPy } : {}),
       };
     });
+
+    const { slices: bandSlices, coveredIndices } = useBand
+      ? computeConfidenceBandSlices(points)
+      : { slices: [], coveredIndices: new Set<number>() };
+
+    for (const pt of points) {
+      if (pt.uncertainty !== undefined) {
+        pt.showWhisker = !coveredIndices.has(pt.index);
+      }
+    }
 
     const segments: LineSegment[] = [];
     if (spec.type === "line" && points.length >= 2) {
@@ -818,6 +1009,7 @@ export function computeMultiSeriesPlot(
       color,
       points,
       segments,
+      bandSlices,
       endPoint,
       endLabel,
       endLabelY: endPoint ? endPoint.py : padding.top,

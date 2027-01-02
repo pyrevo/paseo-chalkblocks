@@ -72,6 +72,7 @@ describe("paseo-chalkblocks plugin manifest and overview compliance", () => {
     assert.match(overview, /threshold verdict badges/i);
     assert.match(overview, /reference lines/i);
     assert.match(overview, /scatter point annotations/i);
+    assert.match(overview, /error bars or confidence bands/i);
     for (const tag of [
       "chalk-flow",
       "chalk-chart",
@@ -830,5 +831,31 @@ describe("README.md showcase and accuracy contract", () => {
     const plot = computeMultiSeriesPlot(parsed.value, 480, 230);
     assert.equal(plot.referenceLines.length, 3);
     assert.ok(plot.annotations.length >= 4);
+  });
+
+  it("validates the canonical confidence-band-chart.json fixture", () => {
+    const fixtureRaw = readFileSync(
+      resolve(ROOT_DIR, "tests/fixtures/confidence-band-chart.json"),
+      "utf8",
+    );
+    const parsed = parseChartBlock(fixtureRaw);
+    assert.equal(parsed.ok, true, parsed.ok ? undefined : parsed.error);
+    if (!parsed.ok) return;
+    const plot = computeMultiSeriesPlot(parsed.value, 480, 230);
+    assert.equal(plot.series.length, 2);
+    assert.ok((plot.series[0]?.bandSlices.length ?? 0) > 10);
+    assert.ok((plot.series[1]?.bandSlices.length ?? 0) > 10);
+
+    // Guard against duplicate confidence-band JSX block regressions in ChartBlock.tsx
+    const chartBlockSource = readFileSync(
+      resolve(PLUGIN_DIR, "client/components/ChartBlock.tsx"),
+      "utf8",
+    );
+    const bandKeyMatches = chartBlockSource.match(/key=\{`band-\$\{sIdx\}-/g) ?? [];
+    assert.equal(
+      bandKeyMatches.length,
+      1,
+      `Expected exactly one confidence band render block in ChartBlock.tsx, found ${bandKeyMatches.length}`,
+    );
   });
 });
