@@ -1,0 +1,35 @@
+{
+  "title": "Model Accuracy vs Training Data (with 95% CI Bands)",
+  "subtitle": "5-fold bootstrap intervals — generalizes to any dose-response or learning curve",
+  "type": "line",
+  "xLabel": "Training Samples",
+  "yLabel": "Accuracy",
+  "caption": "Shaded ribbons show asymmetric 95% bootstrap confidence intervals; dashed line marks the 0.85 deployment target.",
+  "referenceLines": [
+    { "axis": "y", "value": 0.85, "label": "Target 0.85", "tone": "success", "style": "dashed" }
+  ],
+  "series": [
+    {
+      "name": "Regularized model",
+      "color": "accent",
+      "data": [
+        { "x": 100, "y": 0.72, "ciLow": 0.64, "ciHigh": 0.79 },
+        { "x": 250, "y": 0.81, "ciLow": 0.76, "ciHigh": 0.86 },
+        { "x": 500, "y": 0.87, "ciLow": 0.84, "ciHigh": 0.90 },
+        { "x": 1000, "y": 0.91, "ciLow": 0.89, "ciHigh": 0.93 },
+        { "x": 2000, "y": 0.93, "ciLow": 0.92, "ciHigh": 0.94 }
+      ]
+    },
+    {
+      "name": "Baseline linear",
+      "color": "warning",
+      "data": [
+        { "x": 100, "y": 0.68, "ciLow": 0.61, "ciHigh": 0.74 },
+        { "x": 250, "y": 0.75, "ciLow": 0.70, "ciHigh": 0.79 },
+        { "x": 500, "y": 0.79, "ciLow": 0.76, "ciHigh": 0.82 },
+        { "x": 1000, "y": 0.82, "ciLow": 0.80, "ciHigh": 0.84 },
+        { "x": 2000, "y": 0.83, "ciLow": 0.81, "ciHigh": 0.85 }
+      ]
+    }
+  ]
+}

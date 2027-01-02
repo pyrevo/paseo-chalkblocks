@@ -8,9 +8,11 @@ import {
   computeHeatmapLayout,
   computeMultiSeriesPlot,
   formatNumber,
+  formatUncertainty,
   normalizeAxis,
   parseChartBlock,
   resolveDeltaTone,
+  type UncertaintyInterval,
 } from "../lib/chart-math.ts";
 import {
   isLightTheme,
@@ -139,6 +141,11 @@ function BarView({
               </Text>
               <Text style={{ color: theme.colors.foreground, fontSize: fontSm, fontWeight: "600" }}>
                 {formatNumber(bar.value, bar.unit ?? spec.unit)}
+                {bar.uncertainty ? (
+                  <Text style={{ color: theme.colors.foregroundMuted, fontWeight: "400" }}>
+                    {` ${formatUncertainty(bar.uncertainty, bar.unit ?? spec.unit)}`}
+                  </Text>
+                ) : null}
                 {bar.delta ? (
                   <Text style={{ color: resolveDeltaColor(bar.delta, theme, bar.deltaTone) }}>
                     {` (${bar.delta})`}
@@ -146,26 +153,97 @@ function BarView({
                 ) : null}
               </Text>
             </View>
-            <View
-              style={{
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: theme.colors.surface1,
-                overflow: "hidden",
-              }}
-            >
+            {layout.hasUncertainty &&
+            bar.lowRatio !== undefined &&
+            bar.highRatio !== undefined ? (() => {
+              const barPct = Math.round(bar.ratio * 1000) / 10;
+              const lowPct = Math.round(bar.lowRatio * 1000) / 10;
+              const highPct = Math.round(bar.highRatio * 1000) / 10;
+              const spanPct = Math.max(0, highPct - lowPct);
+              return (
+                <View style={{ height: 12, justifyContent: "center" }}>
+                  <View
+                    style={{
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: theme.colors.surface1,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <View
+                      style={{
+                        height: "100%",
+                        width: `${barPct}%`,
+                        backgroundColor: barColor,
+                        borderRadius: 4,
+                      }}
+                    />
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: "absolute",
+                      left: `${lowPct}%`,
+                      width: `${spanPct}%`,
+                      top: 5.25,
+                      height: 1.5,
+                      backgroundColor: theme.colors.foreground,
+                      opacity: 0.85,
+                    }}
+                  />
+                  {!bar.lowClipped ? (
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute",
+                        left: `${lowPct}%`,
+                        top: 2,
+                        width: 1.5,
+                        height: 8,
+                        marginLeft: -0.75,
+                        backgroundColor: theme.colors.foreground,
+                        opacity: 0.85,
+                      }}
+                    />
+                  ) : null}
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: "absolute",
+                      left: `${highPct}%`,
+                      top: 2,
+                      width: 1.5,
+                      height: 8,
+                      marginLeft: -0.75,
+                      backgroundColor: theme.colors.foreground,
+                      opacity: 0.85,
+                    }}
+                  />
+                </View>
+              );
+            })() : (
               <View
                 style={{
-                  height: "100%",
-                  width: widthPercent,
-                  backgroundColor: barColor,
+                  height: 8,
                   borderRadius: 4,
+                  backgroundColor: theme.colors.surface1,
+                  overflow: "hidden",
                 }}
-              />
-            </View>
+              >
+                <View
+                  style={{
+                    height: "100%",
+                    width: widthPercent,
+                    backgroundColor: barColor,
+                    borderRadius: 4,
+                  }}
+                />
+              </View>
+            )}
             {selected ? (
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
                 Share of absolute total: {bar.sharePercent}%{bar.group ? ` • Group: ${bar.group}` : ""}
+                {bar.uncertainty ? ` • ${formatUncertainty(bar.uncertainty, bar.unit ?? spec.unit)}` : ""}
               </Text>
             ) : null}
           </Pressable>
@@ -174,6 +252,7 @@ function BarView({
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs, marginTop: 2 }}>
         Range: {formatNumber(layout.min, spec.unit)} to {formatNumber(layout.max, spec.unit)}
         {hasNegative ? " • Bars show magnitude (+ / −)" : ""}
+        {layout.bars.some((b) => b.lowClipped) ? " • Interval crosses 0 (capped at axis)" : ""}
         {spec.yLabel ? ` • ${spec.yLabel}` : ""}
       </Text>
     </View>
@@ -548,12 +627,26 @@ function MultiSeriesCoordinateView({
   const innerHeight = Math.max(1, plotHeight - padding.top - padding.bottom);
   const innerWidth = Math.max(1, plotWidth - padding.left - padding.right);
 
-  let selectedDetail: { seriesName: string; label: string; x: number; y: number } | undefined;
+  let selectedDetail:
+    | {
+        seriesName: string;
+        label: string;
+        x: number;
+        y: number;
+        uncertainty?: UncertaintyInterval;
+      }
+    | undefined;
   if (selectedKey) {
     for (const [sIdx, s] of plot.series.entries()) {
       for (const p of s.points) {
         if (`${sIdx}::${p.index}` === selectedKey) {
-          selectedDetail = { seriesName: s.name, label: p.label, x: p.xValue, y: p.yValue };
+          selectedDetail = {
+            seriesName: s.name,
+            label: p.label,
+            x: p.xValue,
+            y: p.yValue,
+            ...(p.uncertainty ? { uncertainty: p.uncertainty } : {}),
+          };
         }
       }
     }
@@ -631,6 +724,40 @@ function MultiSeriesCoordinateView({
           );
         })}
 
+        {plot.series.map((s, sIdx) => {
+          if (s.bandSlices.length === 0) return null;
+          const color = resolveSeriesColor(s.color, theme);
+          return (
+            <View
+              key={`band-${sIdx}-${s.name}`}
+              pointerEvents="none"
+              needsOffscreenAlphaCompositing
+              style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                opacity: 0.18,
+              }}
+            >
+              {s.bandSlices.map((slice, idx) => (
+                <View
+                  key={`bs-${idx}`}
+                  style={{
+                    position: "absolute",
+                    left: slice.left,
+                    top: slice.top,
+                    width: slice.width,
+                    height: slice.height,
+                    backgroundColor: color,
+                  }}
+                />
+              ))}
+            </View>
+          );
+        })}
+
         {plot.referenceLines.map((line) => {
           const lineColor = resolveReferenceLineColor(line.tone, theme);
           const isVertical = line.axis === "x";
@@ -699,6 +826,75 @@ function MultiSeriesCoordinateView({
                       transform: [{ rotate: `${seg.angleDeg}deg` }],
                     }}
                   />
+                );
+              })}
+
+              {s.points.map((point) => {
+                if (
+                  !point.showWhisker ||
+                  point.lowPy === undefined ||
+                  point.highPy === undefined
+                ) {
+                  return null;
+                }
+                const topPy = Math.min(point.highPy, point.lowPy);
+                const stemHeight = Math.max(0, Math.abs(point.lowPy - point.highPy));
+                return (
+                  <View
+                    key={`err-${point.index}`}
+                    pointerEvents="none"
+                    style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
+                  >
+                    {stemHeight > 0 ? (
+                      <>
+                        <View
+                          style={{
+                            position: "absolute",
+                            left: point.px - 0.75,
+                            top: topPy,
+                            width: 1.5,
+                            height: stemHeight,
+                            backgroundColor: color,
+                            opacity: 0.85,
+                          }}
+                        />
+                        <View
+                          style={{
+                            position: "absolute",
+                            left: point.px - 3,
+                            top: topPy - 0.75,
+                            width: 6,
+                            height: 1.5,
+                            backgroundColor: color,
+                            opacity: 0.85,
+                          }}
+                        />
+                        <View
+                          style={{
+                            position: "absolute",
+                            left: point.px - 3,
+                            top: topPy + stemHeight - 0.75,
+                            width: 6,
+                            height: 1.5,
+                            backgroundColor: color,
+                            opacity: 0.85,
+                          }}
+                        />
+                      </>
+                    ) : (
+                      <View
+                        style={{
+                          position: "absolute",
+                          left: point.px - 3,
+                          top: topPy - 0.75,
+                          width: 6,
+                          height: 1.5,
+                          backgroundColor: color,
+                          opacity: 0.85,
+                        }}
+                      />
+                    )}
+                  </View>
                 );
               })}
 
@@ -839,6 +1035,9 @@ function MultiSeriesCoordinateView({
         <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>
           {selectedDetail.seriesName} • {selectedDetail.label}: ({formatNumber(selectedDetail.x)},{" "}
           {formatNumber(selectedDetail.y, spec.unit)})
+          {selectedDetail.uncertainty
+            ? ` • ${formatUncertainty(selectedDetail.uncertainty, spec.unit)}`
+            : ""}
         </Text>
       ) : null}
     </View>
