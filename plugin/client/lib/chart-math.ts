@@ -189,6 +189,156 @@ export function computeBarLayout(spec: ChartSpec): BarLayout {
   return { min, max, total, hasUncertainty, bars };
 }
 
+const NON_COMPOSITIONAL_BAR_UNITS = new Set([
+  "%",
+  "pct",
+  "percent",
+  "percentage",
+  "pp",
+  "bps",
+  "pts",
+  "points",
+  "auc",
+  "auroc",
+  "auprc",
+  "roc",
+  "f1",
+  "accuracy",
+  "acc",
+  "precision",
+  "recall",
+  "bleu",
+  "rouge",
+  "ppl",
+  "perplexity",
+  "loss",
+  "r",
+  "r2",
+  "r²",
+  "p",
+  "p-value",
+  "ms",
+  "s",
+  "sec",
+  "ns",
+  "us",
+  "μs",
+  "µs",
+  "min",
+  "hr",
+  "h",
+  "°c",
+  "°f",
+  "c",
+  "f",
+  "k",
+  "db",
+  "hz",
+  "khz",
+  "mhz",
+  "ghz",
+  "fps",
+  "mph",
+  "kph",
+  "rpm",
+  "mb/s",
+  "gb/s",
+  "kb/s",
+  "req/s",
+  "ops/s",
+  "qps",
+  "rps",
+  "nats",
+  "bits",
+  "log-loss",
+  "logloss",
+  "rmse",
+  "mae",
+  "mse",
+  "score",
+  "ratio",
+  "rate",
+  "index",
+  "idx",
+  "fold",
+  "log2fc",
+  "z",
+  "sd",
+  "se",
+  "sem",
+]);
+
+function isNonCompositionalUnit(unit?: string): boolean {
+  if (!unit) return false;
+  const norm = unit.trim().toLowerCase();
+  return NON_COMPOSITIONAL_BAR_UNITS.has(norm) || norm.includes("/");
+}
+
+function hasConsistentBarUnits(spec: ChartSpec, layout: BarLayout): boolean {
+  const units = new Set(
+    layout.bars.map((b) => (b.unit || spec.unit || "").trim().toLowerCase()),
+  );
+  return units.size <= 1;
+}
+
+export function isCompositionalBarLayout(spec: ChartSpec, layout: BarLayout): boolean {
+  if (
+    layout.bars.length < 2 ||
+    layout.hasUncertainty ||
+    layout.min < 0 ||
+    !Number.isFinite(layout.total) ||
+    !(layout.total > 0)
+  ) {
+    return false;
+  }
+  if (!hasConsistentBarUnits(spec, layout)) {
+    return false;
+  }
+  if (isNonCompositionalUnit(spec.unit) || layout.bars.some((b) => isNonCompositionalUnit(b.unit))) {
+    return false;
+  }
+  if (layout.max <= 1 && layout.total > 1.05) {
+    return false;
+  }
+  return true;
+}
+
+export function formatBarSelectionDetail(
+  bar: ComputedBar,
+  layout: BarLayout,
+  spec: ChartSpec,
+): string {
+  const unit = bar.unit || spec.unit;
+  const parts: string[] = [];
+  if (bar.uncertainty) {
+    if (bar.uncertainty.low === bar.uncertainty.high && bar.uncertainty.symmetricError !== undefined) {
+      parts.push(`Value: ${formatNumber(bar.value, unit)} (${formatUncertainty(bar.uncertainty, unit)})`);
+    } else {
+      const rangeStr = `Interval: ${formatNumber(bar.uncertainty.low, unit)} to ${formatNumber(bar.uncertainty.high, unit)}`;
+      if (bar.uncertainty.symmetricError !== undefined) {
+        parts.push(`${rangeStr} (${formatUncertainty(bar.uncertainty, unit)})`);
+      } else {
+        parts.push(rangeStr);
+      }
+    }
+  } else if (isCompositionalBarLayout(spec, layout)) {
+    parts.push(`Share of total: ${bar.sharePercent}%`);
+  } else {
+    parts.push(`Value: ${formatNumber(bar.value, unit)}`);
+    if (layout.bars.length >= 2 && Number.isFinite(bar.value) && hasConsistentBarUnits(spec, layout)) {
+      const comparable = layout.bars.filter((b) => Number.isFinite(b.value));
+      if (comparable.length >= 2) {
+        const rank = 1 + comparable.filter((b) => b.value > bar.value).length;
+        parts.push(`Rank #${rank} of ${comparable.length}`);
+      }
+    }
+  }
+  if (bar.group) {
+    parts.push(`Group: ${bar.group}`);
+  }
+  return parts.join(" • ");
+}
+
 export interface ScatterPoint {
   index: number;
   datum: ChartDatum;

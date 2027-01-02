@@ -422,7 +422,7 @@ describe("paseo-chalkblocks publishing readiness", () => {
     }
   });
 
-  it("lists all 8 showcase media entries in exact order inside plugin/paseo-plugin.json", () => {
+  it("lists all 10 showcase media entries in exact order inside plugin/paseo-plugin.json", () => {
     const manifest = JSON.parse(readFileSync(resolve(PLUGIN_DIR, "paseo-plugin.json"), "utf8")) as {
       media?: string[];
     };
@@ -436,6 +436,8 @@ describe("paseo-chalkblocks publishing readiness", () => {
       "assets/slide-interactive.png",
       "assets/slide-overview.png",
       "assets/slide-mobile.png",
+      "assets/slide-volcano.png",
+      "assets/slide-uncertainty.png",
     ]);
     for (const rawMobile of [
       "assets/mobile-light-chart-and-heatmap.jpg",
@@ -603,6 +605,10 @@ describe("README.md showcase and accuracy contract", () => {
     assert.match(installSection, />=\s*0\.23\.2/, "Install section must state Paseo >= 0.23.2");
     assert.match(installSection, /\bdaemon\b/i, "Install section must mention daemon requirement");
     assert.match(installSection, /\bapp\b/i, "Install section must mention app requirement");
+    const addIdx = installSection.indexOf("paseo plugin add pyrevo/paseo-chalkblocks");
+    const ghIdx = installSection.indexOf("paseo plugin install github:");
+    assert.ok(addIdx >= 0, "Install section must document primary registry command paseo plugin add pyrevo/paseo-chalkblocks");
+    assert.ok(ghIdx > addIdx, "Expected paseo plugin add pyrevo/paseo-chalkblocks to appear before GitHub install alternative");
     assert.ok(
       installSection.includes(`paseo plugin install github:pyrevo/paseo-chalkblocks:plugin --ref ${tag}`),
       `Install section must document pinned GitHub install command with --ref ${tag}`,
@@ -627,10 +633,14 @@ describe("README.md showcase and accuracy contract", () => {
       false,
       "README.md must not advertise the old paseo-openghost registry slug",
     );
+    assert.ok(
+      readme.includes("https://paseo.sh/plugins/pyrevo/paseo-chalkblocks"),
+      "README.md must link the live paseo.sh listing for pyrevo/paseo-chalkblocks",
+    );
     assert.equal(
-      /paseo\.sh\/plugins\/pyrevo\/paseo-(?:chalkblocks|openghost)/.test(readme),
+      /paseo\.sh\/plugins\/pyrevo\/paseo-openghost/.test(readme),
       false,
-      "README.md must not link the old or unpublished registry URL yet",
+      "README.md must not link the old paseo-openghost registry URL",
     );
     const staleReviewRe = /currently reviewing|is still reviewing|\bunder review\b|\bpending review\b|\bawaiting review\b|\bin review\b/i;
     assert.equal(staleReviewRe.test(readme), false, "README.md must not claim registry submission is still in review");
@@ -783,11 +793,12 @@ describe("README.md showcase and accuracy contract", () => {
     assert.ok(checked.length >= 10, `Expected README.md link checker to verify >=10 local links, got ${checked.length}`);
   });
 
-  it("includes CHANGELOG.md (v0.1.0 through v0.3.2 + rename migration) and CONTRIBUTING.md", () => {
+  it("includes CHANGELOG.md (v0.1.0 through v0.4.0 + rename migration) and CONTRIBUTING.md", () => {
     const changelogPath = resolve(ROOT_DIR, "CHANGELOG.md");
     assert.ok(existsSync(changelogPath), "Expected CHANGELOG.md at repo root");
     const changelog = readFileSync(changelogPath, "utf8");
     for (const token of [
+      "v0.4.0",
       "v0.3.2",
       "v0.3.1",
       "v0.3.0",
@@ -878,6 +889,26 @@ describe("README.md showcase and accuracy contract", () => {
       endLabelBlock,
       /(?:^|[,{\s])color\s*(?:,|\})/,
       "Expected endLabel style object to pass shorthand series color",
+    );
+  });
+
+  it("routes BarView tap details through formatBarSelectionDetail and guards HistogramView without absolute total wording", () => {
+    const chartBlockSource = readFileSync(
+      resolve(PLUGIN_DIR, "client/components/ChartBlock.tsx"),
+      "utf8",
+    );
+    assert.ok(
+      chartBlockSource.includes("formatBarSelectionDetail(bar, layout, spec)"),
+      "Expected BarView to render formatBarSelectionDetail(bar, layout, spec)",
+    );
+    assert.ok(
+      chartBlockSource.includes("isCompositionalBarLayout(spec, layout)"),
+      "Expected HistogramView to guard share percentage with isCompositionalBarLayout(spec, layout)",
+    );
+    assert.equal(
+      /absolute total/i.test(chartBlockSource),
+      false,
+      "Expected no 'absolute total' wording anywhere in ChartBlock.tsx",
     );
   });
 });

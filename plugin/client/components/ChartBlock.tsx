@@ -7,8 +7,10 @@ import {
   computeDashOffsets,
   computeHeatmapLayout,
   computeMultiSeriesPlot,
+  formatBarSelectionDetail,
   formatNumber,
   formatUncertainty,
+  isCompositionalBarLayout,
   normalizeAxis,
   parseChartBlock,
   resolveDeltaTone,
@@ -253,8 +255,7 @@ function BarView({
             )}
             {selected ? (
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontXs }}>
-                Share of absolute total: {bar.sharePercent}%{bar.group ? ` • Group: ${bar.group}` : ""}
-                {bar.uncertainty ? ` • ${formatUncertainty(bar.uncertainty, bar.unit ?? spec.unit)}` : ""}
+                {formatBarSelectionDetail(bar, layout, spec)}
               </Text>
             ) : null}
           </Pressable>
@@ -287,7 +288,6 @@ function HistogramView({
   const fontSm = theme.fontSize?.sm ?? 12;
   const fontXs = clampFontSize(fontSm - 1);
   const barAreaHeight = compact ? 120 : 150;
-  const hasNegative = layout.min < 0;
   const shouldScroll = layout.bars.length > 6;
   const minBinWidth = compact ? 42 : 48;
   const selectedBar = selectedIndex !== null ? layout.bars[selectedIndex] : undefined;
@@ -388,8 +388,10 @@ function HistogramView({
       )}
       {selectedBar ? (
         <Text style={{ color: theme.colors.foreground, fontSize: fontSm }}>
-          Bin {selectedBar.label}: {formatNumber(selectedBar.value, selectedBar.unit ?? spec.unit)} (
-          {selectedBar.sharePercent}% of {hasNegative ? "absolute total" : "total"})
+          Bin {selectedBar.label}: {formatNumber(selectedBar.value, selectedBar.unit || spec.unit)}
+          {isCompositionalBarLayout(spec, layout)
+            ? ` (${selectedBar.sharePercent}% of total)`
+            : ""}
         </Text>
       ) : null}
       {spec.xLabel ? (
